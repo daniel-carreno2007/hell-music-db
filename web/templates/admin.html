@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Panel de administracion - Hell Music{% endblock %}
+
+{% block content %}
+<section class="seccion">
+  <div class="encabezado-seccion">
+    <div>
+      <h1>Panel de administracion</h1>
+      <p class="subtitulo">Resumen de la actividad registrada en Hell Music.</p>
+    </div>
+  </div>
+
+  <div class="rejilla-estadisticas">
+    <article class="tarjeta-estadistica">
+      <p class="estadistica-valor">{{ stats.usuarios_activos }}</p>
+      <p class="estadistica-etiqueta">Usuarios activos</p>
+    </article>
+    <article class="tarjeta-estadistica">
+      <p class="estadistica-valor">{{ stats.oyentes }}</p>
+      <p class="estadistica-etiqueta">Oyentes</p>
+    </article>
+    <article class="tarjeta-estadistica">
+      <p class="estadistica-valor">{{ stats.canciones }}</p>
+      <p class="estadistica-etiqueta">Canciones</p>
+    </article>
+    <article class="tarjeta-estadistica">
+      <p class="estadistica-valor">{{ stats.reproducciones }}</p>
+      <p class="estadistica-etiqueta">Reproducciones totales</p>
+    </article>
+    <article class="tarjeta-estadistica">
+      <p class="estadistica-valor">{{ stats.reproducciones_hoy }}</p>
+      <p class="estadistica-etiqueta">Reproducciones hoy</p>
+    </article>
+  </div>
+</section>
+
+<section class="seccion">
+  <h2>Movimiento de los ultimos 7 dias</h2>
+  <div class="tarjeta">
+    <ul class="lista-barras">
+      {% for fila in reproducciones_por_dia %}
+        <li class="barra-fila">
+          <span class="barra-etiqueta">{{ fila.etiqueta }}</span>
+          <span class="barra-pista">
+            <span class="barra-relleno" style="width: {{ fila.porcentaje }}%"></span>
+          </span>
+          <span class="barra-valor">{{ fila.total }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<div class="rejilla-doble">
+  <section class="seccion">
+    <h2>Top 5 canciones</h2>
+    <div class="tarjeta">
+      {% if top_canciones %}
+        <ul class="lista-barras">
+          {% for fila in top_canciones %}
+            <li class="barra-fila">
+              <span class="barra-etiqueta barra-etiqueta-ancha">{{ fila.titulo_cancion }}</span>
+              <span class="barra-pista">
+                <span class="barra-relleno" style="width: {{ fila.porcentaje }}%"></span>
+              </span>
+              <span class="barra-valor">{{ fila.reproducciones }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="vacio">Todavia no hay reproducciones registradas.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="seccion">
+    <h2>Oyentes mas activos (7 dias)</h2>
+    <div class="tarjeta">
+      {% if usuarios_activos_7d %}
+        <ul class="lista-barras">
+          {% for fila in usuarios_activos_7d %}
+            <li class="barra-fila">
+              <span class="barra-etiqueta">{{ fila.apodo_publico }}</span>
+              <span class="barra-pista">
+                <span class="barra-relleno" style="width: {{ fila.porcentaje }}%"></span>
+              </span>
+              <span class="barra-valor">{{ fila.reproducciones }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="vacio">Sin actividad en los ultimos 7 dias.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="seccion">
+  <h2>Actividad reciente</h2>
+  <div class="tarjeta tarjeta-tabla">
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Oyente</th>
+            <th>Cancion</th>
+            <th>Fecha y hora</th>
+            <th>Segundos</th>
+            <th>Dispositivo</th>
+            <th>Origen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in actividad_reciente %}
+            <tr>
+              <td>{{ fila.apodo_publico }}</td>
+              <td>{{ fila.titulo_cancion }}</td>
+              <td>{{ fila.fecha_hora_reproduccion.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+              <td>{{ fila.segundos_escuchados }}</td>
+              <td>{{ fila.dispositivo or 'Sin dato' }}</td>
+              <td>{{ fila.origen }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="6" class="vacio">Sin reproducciones registradas.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="seccion">
+  <h2>Usuarios con mas actividad</h2>
+  <div class="tarjeta tarjeta-tabla">
+    <div class="tabla-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Apodo publico</th>
+            <th>Pais</th>
+            <th>Reproducciones</th>
+            <th>Ultima reproduccion</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in usuarios_mas_activos %}
+            <tr>
+              <td>{{ fila.nombre_usuario }}</td>
+              <td>{{ fila.apodo_publico }}</td>
+              <td>{{ fila.pais }}</td>
+              <td>
+                <span class="celda-barra">
+                  <span class="celda-barra-relleno"
+                        style="width: {{ ((fila.reproducciones / max_usuarios) * 100) | round(1) }}%"></span>
+                </span>
+                {{ fila.reproducciones }}
+              </td>
+              <td>
+                {% if fila.ultima_reproduccion %}
+                  {{ fila.ultima_reproduccion.strftime('%d/%m/%Y %H:%M:%S') }}
+                {% else %}
+                  Sin reproducciones
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="5" class="vacio">Sin usuarios registrados.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

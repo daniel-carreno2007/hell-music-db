@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Hell Music{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="{{ url_for('index') }}">
+      <span class="marca-icono">HM</span>
+      <span>Hell Music</span>
+    </a>
+    <nav class="navegacion">
+      {% if session.get('user_id') %}
+        {% if session.get('es_admin') %}
+          <a href="{{ url_for('admin') }}">Panel</a>
+        {% endif %}
+        <span class="usuario">{{ session.get('user_name') }}</span>
+        <a class="salir" href="{{ url_for('logout') }}">Salir</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="contenido">
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% if mensajes %}
+        <div class="avisos">
+          {% for categoria, mensaje in mensajes %}
+            <p class="aviso aviso-{{ categoria }}">{{ mensaje }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="pie">
+    <p>Hell Music - demostracion academica. Los audios son clips generados localmente.</p>
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

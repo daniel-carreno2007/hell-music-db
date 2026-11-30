@@ -12,3 +12,6 @@ venv/
 *.log
 *.tmp
 *.bak
+
+# Variables de entorno locales (credenciales)
+.env

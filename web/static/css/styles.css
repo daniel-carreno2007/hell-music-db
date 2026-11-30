@@ -1,0 +1,682 @@
+/* Hell Music - estilos del reproductor web */
+
+:root {
+  --fondo: #0b0b10;
+  --fondo-suave: #12121a;
+  --tarjeta: #191923;
+  --tarjeta-alta: #20202c;
+  --borde: #2b2b3a;
+  --texto: #f3f3f8;
+  --texto-tenue: #a4a4b8;
+  --rojo: #e63946;
+  --rojo-oscuro: #b0202d;
+  --verde: #2ec27e;
+  --radio: 14px;
+  --sombra: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(230, 57, 70, 0.14), transparent 34rem),
+    radial-gradient(circle at 90% 20%, rgba(94, 68, 255, 0.09), transparent 32rem),
+    var(--fondo);
+  color: var(--texto);
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+a {
+  color: inherit;
+}
+
+/* Barra superior ---------------------------------------------------------- */
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem clamp(1rem, 4vw, 2.5rem);
+  background: rgba(11, 11, 16, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--borde);
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.marca-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--rojo), #7a1620);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(230, 57, 70, 0.35);
+}
+
+.navegacion {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.95rem;
+}
+
+.navegacion a {
+  color: var(--texto-tenue);
+  text-decoration: none;
+}
+
+.navegacion a:hover,
+.navegacion a:focus-visible {
+  color: var(--texto);
+}
+
+.usuario {
+  color: var(--texto-tenue);
+  padding-left: 1rem;
+  border-left: 1px solid var(--borde);
+}
+
+.navegacion .salir {
+  color: var(--rojo);
+}
+
+/* Contenido --------------------------------------------------------------- */
+.contenido {
+  flex: 1;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 2rem clamp(1rem, 4vw, 2.5rem) 2.5rem;
+}
+
+.seccion {
+  margin-bottom: 2rem;
+}
+
+.encabezado-seccion {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+h1 {
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  margin-bottom: 0.3rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+  margin-bottom: 0.8rem;
+}
+
+.subtitulo {
+  color: var(--texto-tenue);
+  margin-bottom: 0;
+}
+
+.tarjeta {
+  background: linear-gradient(180deg, var(--tarjeta-alta), var(--tarjeta));
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 1.3rem;
+  box-shadow: var(--sombra);
+}
+
+.vacio {
+  color: var(--texto-tenue);
+  margin: 0;
+  text-align: center;
+  padding: 1rem 0;
+}
+
+/* Avisos ------------------------------------------------------------------ */
+.avisos {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1.3rem;
+}
+
+.aviso {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+  font-size: 0.95rem;
+}
+
+.aviso-ok {
+  border-color: rgba(46, 194, 126, 0.4);
+  background: rgba(46, 194, 126, 0.1);
+  color: #9fe9c4;
+}
+
+.aviso-error {
+  border-color: rgba(230, 57, 70, 0.45);
+  background: rgba(230, 57, 70, 0.12);
+  color: #ffb3ba;
+}
+
+/* Formularios ------------------------------------------------------------- */
+.formulario {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.formulario label {
+  font-size: 0.85rem;
+  color: var(--texto-tenue);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+input[type="email"],
+input[type="password"],
+input[type="search"] {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+  background: var(--fondo-suave);
+  color: var(--texto);
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus {
+  border-color: var(--rojo);
+  box-shadow: 0 0 0 3px rgba(230, 57, 70, 0.18);
+}
+
+.formulario button {
+  margin-top: 0.6rem;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.7rem 1.15rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.boton:active {
+  transform: translateY(1px);
+}
+
+.boton-primario {
+  background: linear-gradient(135deg, var(--rojo), var(--rojo-oscuro));
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(230, 57, 70, 0.3);
+}
+
+.boton-primario:hover {
+  background: linear-gradient(135deg, #f04a57, var(--rojo));
+}
+
+.boton-reproducir {
+  background: rgba(230, 57, 70, 0.14);
+  border-color: rgba(230, 57, 70, 0.45);
+  color: #ffb3ba;
+}
+
+.boton-reproducir:hover {
+  background: rgba(230, 57, 70, 0.26);
+  color: #fff;
+}
+
+/* Login ------------------------------------------------------------------- */
+.tarjeta-login {
+  width: min(440px, 100%);
+  margin: 2.5rem auto;
+}
+
+.tarjeta-login h1 {
+  margin-bottom: 0.4rem;
+}
+
+.credenciales {
+  margin-top: 1.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px dashed var(--borde);
+}
+
+.credenciales h2 {
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--texto-tenue);
+}
+
+.credenciales ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.92rem;
+}
+
+.credenciales li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.credenciales strong {
+  min-width: 7.5rem;
+  color: var(--texto-tenue);
+  font-weight: 600;
+}
+
+code {
+  background: var(--fondo-suave);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: 0.1rem 0.4rem;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 0.85em;
+  color: #ffd2d6;
+}
+
+/* Reproductor del oyente -------------------------------------------------- */
+.buscador {
+  margin-bottom: 0.4rem;
+}
+
+.etiqueta-oculta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.estado {
+  min-height: 1.4rem;
+  margin: 0.35rem 0 1rem;
+  color: var(--texto-tenue);
+  font-size: 0.9rem;
+}
+
+.lista-canciones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.cancion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--borde);
+  background: linear-gradient(180deg, var(--tarjeta-alta), var(--tarjeta));
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cancion:hover {
+  border-color: #3b3b50;
+}
+
+.cancion-activa {
+  border-color: var(--rojo);
+  background: linear-gradient(180deg, rgba(230, 57, 70, 0.14), var(--tarjeta));
+}
+
+.cancion-info {
+  min-width: 0;
+}
+
+.cancion-titulo {
+  margin: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cancion-detalle {
+  margin: 0.15rem 0 0;
+  color: var(--texto-tenue);
+  font-size: 0.87rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cancion-duracion {
+  color: var(--texto-tenue);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.insignia-explicita {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.4rem;
+  border-radius: 4px;
+  background: var(--fondo-suave);
+  border: 1px solid var(--borde);
+  color: var(--texto-tenue);
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.reproductor {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 2rem;
+  padding: 0.9rem 1.2rem;
+  border-radius: var(--radio);
+  border: 1px solid var(--borde);
+  background: rgba(25, 25, 35, 0.94);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--sombra);
+}
+
+.reproductor-info {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.reproductor-texto {
+  min-width: 0;
+}
+
+.insignia-demo {
+  flex-shrink: 0;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(230, 57, 70, 0.16);
+  border: 1px solid rgba(230, 57, 70, 0.4);
+  color: #ffb3ba;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ahora-titulo {
+  margin: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ahora-artista {
+  margin: 0.1rem 0 0;
+  color: var(--texto-tenue);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#audio {
+  width: min(420px, 55vw);
+  flex-shrink: 0;
+}
+
+/* Panel de administracion ------------------------------------------------ */
+.rejilla-estadisticas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.8rem;
+}
+
+.tarjeta-estadistica {
+  padding: 1.1rem 1.2rem;
+  border-radius: var(--radio);
+  border: 1px solid var(--borde);
+  background: linear-gradient(160deg, var(--tarjeta-alta), var(--tarjeta));
+}
+
+.estadistica-valor {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.estadistica-etiqueta {
+  margin: 0.35rem 0 0;
+  color: var(--texto-tenue);
+  font-size: 0.85rem;
+}
+
+.rejilla-doble {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.lista-barras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.barra-fila {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 11rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.barra-etiqueta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-tenue);
+}
+
+.barra-etiqueta-ancha {
+  color: var(--texto);
+}
+
+.barra-pista {
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--fondo-suave);
+  border: 1px solid var(--borde);
+  overflow: hidden;
+}
+
+.barra-relleno {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--rojo-oscuro), var(--rojo));
+}
+
+.barra-valor {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-tenue);
+}
+
+.tarjeta-tabla {
+  padding: 0;
+  overflow: hidden;
+}
+
+.tabla-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  padding: 0.65rem 0.9rem;
+  text-align: left;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+
+th {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--texto-tenue);
+  background: var(--fondo-suave);
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.celda-barra {
+  display: inline-block;
+  width: 4.5rem;
+  height: 0.4rem;
+  margin-right: 0.5rem;
+  border-radius: 999px;
+  background: var(--fondo-suave);
+  border: 1px solid var(--borde);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.celda-barra-relleno {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--rojo);
+}
+
+/* Error ------------------------------------------------------------------- */
+.tarjeta-error {
+  width: min(520px, 100%);
+  margin: 3rem auto;
+  text-align: center;
+}
+
+.codigo-error {
+  margin-bottom: 0.2rem;
+  font-size: 3rem;
+  font-weight: 800;
+  color: var(--rojo);
+  line-height: 1;
+}
+
+.tarjeta-error .boton {
+  margin-top: 0.8rem;
+}
+
+/* Pie --------------------------------------------------------------------- */
+.pie {
+  padding: 1.2rem clamp(1rem, 4vw, 2.5rem) 1.6rem;
+  border-top: 1px solid var(--borde);
+  color: var(--texto-tenue);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.pie p {
+  margin: 0;
+}
+
+/* Responsive -------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .cancion {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+
+  .cancion-duracion {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .cancion .boton {
+    grid-column: 1 / -1;
+  }
+
+  .reproductor {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  #audio {
+    width: 100%;
+  }
+
+  .barra-fila {
+    grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr) 2.2rem;
+  }
+}
