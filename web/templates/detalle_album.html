@@ -1,0 +1,60 @@
+{% extends "base_app.html" %}
+
+{% block title %}{{ album.titulo_album }} - Hell Music{% endblock %}
+
+{% block content %}
+<section class="vista-detalle" aria-labelledby="detalle-titulo">
+  <header class="detalle-cabecera">
+    <div class="detalle-portada {{ gradiente_album }}" aria-hidden="true">
+      <span class="portada-inicial">{{ album.titulo_album[:1]|upper }}</span>
+    </div>
+    <div class="detalle-info">
+      <h1 id="detalle-titulo">{{ album.titulo_album }}</h1>
+      <p class="detalle-artista">{{ album.nombre_artistico }}</p>
+      <p class="detalle-anio">{{ album.anio_lanzamiento }} &middot; {{ album.tipo_produccion }}</p>
+      {% if album.disquera %}
+      <p class="detalle-disquera">{{ album.disquera }}</p>
+      {% endif %}
+    </div>
+  </header>
+
+  <p class="estado-vista" id="estado-album" role="status"></p>
+
+  {% if canciones %}
+  <section class="detalle-lista" aria-labelledby="detalle-canciones">
+    <h2 id="detalle-canciones">Canciones ({{ canciones|length }})</h2>
+    <ul class="lista-canciones-app">
+      {% for cancion in canciones %}
+      <li class="fila-cancion" data-id-cancion="{{ cancion.id_cancion }}">
+        <div class="portada portada-mini {{ cancion.gradiente }}" aria-hidden="true">
+          <span class="portada-inicial">{{ cancion.titulo_cancion[:1]|upper }}</span>
+        </div>
+        <div class="fila-info">
+          <p class="fila-titulo">{{ cancion.titulo_cancion }}{% if cancion.es_explicita %} <span class="insignia-e">E</span>{% endif %}</p>
+          <p class="fila-artista">{{ cancion.artista_principal or "Artista desconocido" }}</p>
+        </div>
+        <span class="fila-album">{{ cancion.titulo_album or "Sencillo" }}</span>
+        <span class="fila-duracion">{{ cancion.duracion_formato }}</span>
+        <button class="boton-reproducir-detalle"
+                type="button"
+                data-id-cancion="{{ cancion.id_cancion }}"
+                data-origen="ALBUM"
+                data-ruta-audio="{{ cancion.ruta_archivo_audio }}"
+                data-duracion-segundos="{{ cancion.duracion_segundos }}"
+                aria-label="Reproducir {{ cancion.titulo_cancion }}"
+                {% if not cancion.ruta_archivo_audio %}disabled{% endif %}>
+          &#9654;
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <p class="estado-vista" id="estado-vacio">Sin canciones</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/detail.js') }}"></script>
+{% endblock %}

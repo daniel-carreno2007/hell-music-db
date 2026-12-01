@@ -1,0 +1,49 @@
+{% extends "base_app.html" %}
+
+{% block title %}{{ usuario.nombre_usuario }} - Hell Music{% endblock %}
+
+{% block content %}
+<section class="vista-detalle" aria-labelledby="detalle-titulo">
+  <header class="detalle-cabecera">
+    <div class="detalle-portada {{ gradiente_usuario }}" aria-hidden="true">
+      <span class="portada-inicial">{{ usuario.nombre_usuario[:1]|upper }}</span>
+    </div>
+    <div class="detalle-info">
+      <h1 id="detalle-titulo">{{ usuario.nombre_usuario }}</h1>
+      <p class="detalle-tipo">{{ usuario.tipo_usuario }}{% if usuario.pais %} &middot; {{ usuario.pais }}{% endif %}</p>
+      {% if usuario.fecha_registro %}
+      <p class="detalle-fecha">Registro: {{ usuario.fecha_registro }}</p>
+      {% endif %}
+    </div>
+  </header>
+
+  <p class="estado-vista" id="estado-usuario" role="status"></p>
+
+  {% if reproducciones %}
+  <section class="detalle-lista" aria-labelledby="detalle-reproducciones">
+    <h2 id="detalle-reproducciones">Reproducciones recientes ({{ reproducciones|length }})</h2>
+    <ul class="lista-canciones-app">
+      {% for rep in reproducciones %}
+      <li class="fila-cancion" data-id-cancion="{{ rep.id_cancion }}">
+        <div class="portada portada-mini {{ rep.gradiente }}" aria-hidden="true">
+          <span class="portada-inicial">{{ rep.titulo_cancion[:1]|upper }}</span>
+        </div>
+        <div class="fila-info">
+          <p class="fila-titulo">{{ rep.titulo_cancion }}</p>
+          <p class="fila-artista">{{ rep.origen or "—" }}</p>
+        </div>
+        <span class="fila-album">{{ rep.segundos_escuchados }}s</span>
+        <span class="fila-duracion">{{ rep.fecha_hora_reproduccion or "—" }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <p class="estado-vista" id="estado-vacio">Sin actividad reciente</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/detail.js') }}"></script>
+{% endblock %}

@@ -11,6 +11,7 @@ Solo usa Flask + Jinja, JavaScript sin frameworks, audio HTML5 y MySQL.
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import date, timedelta
 from functools import wraps
@@ -40,7 +41,9 @@ DB_USER = os.getenv("DB_USER", "root")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "hell_music")
 
-ORIGENES_VALIDOS = {"PLAYLIST", "RECOMENDACION", "BUSQUEDA", "ALBUM", "OTRO"}
+ORIGENES_VALIDOS = {
+    "PLAYLIST", "RECOMENDACION", "BUSQUEDA", "ALBUM", "OTRO", "ARTISTA", "USUARIO"
+}
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", "change-me")
@@ -78,6 +81,19 @@ def cerrar_db(exception: BaseException | None = None) -> None:
     conexion = g.pop("db", None)
     if conexion is not None:
         conexion.close()
+
+
+def _clase_gradiente(identificador) -> str:
+    """Devuelve una clase CSS gradiente-N deterministica a partir de un id.
+
+    Usa MD5 del id (en lugar de hash() de Python) para que el resultado sea
+    estable entre procesos y reinicios del interprete.
+    """
+    digest = hashlib.md5(str(identificador).encode("utf-8")).hexdigest()
+    return "gradiente-" + str(int(digest, 16) % 8)
+
+
+app.jinja_env.globals["clase_gradiente"] = _clase_gradiente
 
 
 def _verificar_esquema_web() -> None:
@@ -228,6 +244,200 @@ def logout():
 def index():
     """Reproductor del oyente."""
     return render_template("index.html")
+
+
+# ----------------------------------------------------------------------------
+# Rutas HTML de detalle.
+# ----------------------------------------------------------------------------
+@app.get("/album/<int:id_album>")
+@login_required
+def detalle_album(id_album: int):
+    """Detalle de un album con lista de canciones."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_album_detalle WHERE id_album = %s",
+            (id_album,),
+        )
+        album = cursor.fetchone()
+        if album is None:
+            return (
+                render_template("error.html", codigo=404, mensaje="Album no encontrado"),
+                404,
+            )
+
+        cursor.execute(
+            """
+            SELECT id_cancion, titulo_cancion, duracion_segundos, es_explicita,
+                   ruta_archivo_audio, id_album, titulo_album, anio_lanzamiento,
+                   artista_principal
+            FROM vw_catalogo_canciones
+            WHERE id_album = %s
+            ORDER BY id_cancion
+            """,
+            (id_album,),
+        )
+        canciones = cursor.fetchall()
+
+    for cancion in canciones:
+        cancion["es_explicita"] = bool(cancion["es_explicita"])
+        cancion["gradiente"] = _clase_gradiente(cancion["id_cancion"])
+        dur = int(cancion["duracion_segundos"])
+        cancion["duracion_formato"] = "{}:{:02d}".format(dur // 60, dur % 60)
+
+    return render_template(
+        "detalle_album.html",
+        album=album,
+        canciones=canciones,
+        gradiente_album=_clase_gradiente(id_album),
+    )
+
+
+@app.get("/artista/<int:id_artista>")
+@login_required
+def detalle_artista(id_artista: int):
+    """Detalle de un artista con lista de canciones principales."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_artista_publico WHERE id_usuario = %s",
+            (id_artista,),
+        )
+        artista = cursor.fetchone()
+        if artista is None:
+            return (
+                render_template(
+                    "error.html", codigo=404, mensaje="Artista no encontrado"
+                ),
+                404,
+            )
+
+        cursor.execute(
+            """
+            SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
+                   c.es_explicita, c.ruta_archivo_audio, c.id_album,
+                   al.titulo_album, al.anio_lanzamiento,
+                   ar.nombre_artistico AS artista_principal
+            FROM cancion c
+            JOIN cancion_artista ca
+              ON ca.id_cancion = c.id_cancion AND ca.rol = 'PRINCIPAL'
+            JOIN artista ar ON ar.id_usuario = ca.id_artista
+            LEFT JOIN album al ON al.id_album = c.id_album
+            WHERE ca.id_artista = %s
+            ORDER BY c.id_cancion
+            """,
+            (id_artista,),
+        )
+        canciones = cursor.fetchall()
+
+    for cancion in canciones:
+        cancion["es_explicita"] = bool(cancion["es_explicita"])
+        cancion["gradiente"] = _clase_gradiente(cancion["id_cancion"])
+        dur = int(cancion["duracion_segundos"])
+        cancion["duracion_formato"] = "{}:{:02d}".format(dur // 60, dur % 60)
+
+    return render_template(
+        "detalle_artista.html",
+        artista=artista,
+        canciones=canciones,
+        gradiente_artista=_clase_gradiente(id_artista),
+    )
+
+
+@app.get("/usuario/<int:id_usuario>")
+@login_required
+def detalle_usuario(id_usuario: int):
+    """Detalle de un usuario con reproducciones recientes."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_usuario_publico WHERE id_usuario = %s",
+            (id_usuario,),
+        )
+        usuario = cursor.fetchone()
+        if usuario is None:
+            return (
+                render_template(
+                    "error.html", codigo=404, mensaje="Usuario no encontrado"
+                ),
+                404,
+            )
+
+        cursor.execute(
+            """
+            SELECT id_cancion, titulo_cancion, fecha_hora_reproduccion,
+                   segundos_escuchados, origen
+            FROM vw_reproduccion_analitica
+            WHERE id_oyente = %s
+            ORDER BY fecha_hora_reproduccion DESC
+            LIMIT 50
+            """,
+            (id_usuario,),
+        )
+        reproducciones = cursor.fetchall()
+
+    for rep in reproducciones:
+        rep["gradiente"] = _clase_gradiente(rep["id_cancion"])
+        if rep["fecha_hora_reproduccion"] is not None:
+            rep["fecha_hora_reproduccion"] = rep[
+                "fecha_hora_reproduccion"
+            ].isoformat()
+
+    return render_template(
+        "detalle_usuario.html",
+        usuario=usuario,
+        reproducciones=reproducciones,
+        gradiente_usuario=_clase_gradiente(id_usuario),
+    )
+
+
+@app.get("/playlist/<int:id_playlist>")
+@login_required
+def detalle_playlist(id_playlist: int):
+    """Detalle de una playlist con lista de canciones."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_playlist_publica WHERE id_playlist = %s",
+            (id_playlist,),
+        )
+        playlist = cursor.fetchone()
+        if playlist is None:
+            return (
+                render_template(
+                    "error.html", codigo=404, mensaje="Playlist no encontrada"
+                ),
+                404,
+            )
+
+        cursor.execute(
+            """
+            SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
+                   c.es_explicita, c.ruta_archivo_audio, c.id_album,
+                   al.titulo_album, al.anio_lanzamiento,
+                   ar.nombre_artistico AS artista_principal,
+                   pc.orden
+            FROM playlist_cancion pc
+            JOIN cancion c ON c.id_cancion = pc.id_cancion
+            LEFT JOIN album al ON al.id_album = c.id_album
+            LEFT JOIN cancion_artista ca
+              ON ca.id_cancion = c.id_cancion AND ca.rol = 'PRINCIPAL'
+            LEFT JOIN artista ar ON ar.id_usuario = ca.id_artista
+            WHERE pc.id_playlist = %s
+            ORDER BY pc.orden
+            """,
+            (id_playlist,),
+        )
+        canciones = cursor.fetchall()
+
+    for cancion in canciones:
+        cancion["es_explicita"] = bool(cancion["es_explicita"])
+        cancion["gradiente"] = _clase_gradiente(cancion["id_cancion"])
+        dur = int(cancion["duracion_segundos"])
+        cancion["duracion_formato"] = "{}:{:02d}".format(dur // 60, dur % 60)
+
+    return render_template(
+        "detalle_playlist.html",
+        playlist=playlist,
+        canciones=canciones,
+        gradiente_playlist=_clase_gradiente(id_playlist),
+    )
 
 
 @app.get("/admin")
@@ -592,6 +802,169 @@ def api_reproduccion():
         )
 
     return jsonify({"ok": True})
+
+
+# ----------------------------------------------------------------------------
+# Endpoints API de detalle.
+# ----------------------------------------------------------------------------
+@app.get("/api/album/<int:id_album>")
+@api_login_required
+def api_album_detalle(id_album: int):
+    """Devuelve el detalle de un album con sus canciones."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_album_detalle WHERE id_album = %s",
+            (id_album,),
+        )
+        album = cursor.fetchone()
+        if album is None:
+            return jsonify({"error": "Album no encontrado"}), 404
+
+        cursor.execute(
+            """
+            SELECT id_cancion, titulo_cancion, duracion_segundos, es_explicita,
+                   ruta_archivo_audio, id_album, titulo_album, anio_lanzamiento,
+                   artista_principal
+            FROM vw_catalogo_canciones
+            WHERE id_album = %s
+            ORDER BY id_cancion
+            """,
+            (id_album,),
+        )
+        canciones = cursor.fetchall()
+
+    for cancion in canciones:
+        cancion["es_explicita"] = bool(cancion["es_explicita"])
+
+    return jsonify(
+        {
+            "album": album,
+            "canciones": canciones,
+            "imagen": _clase_gradiente(id_album),
+        }
+    )
+
+
+@app.get("/api/artista/<int:id_artista>")
+@api_login_required
+def api_artista_detalle(id_artista: int):
+    """Devuelve el detalle de un artista con sus canciones principales."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_artista_publico WHERE id_usuario = %s",
+            (id_artista,),
+        )
+        artista = cursor.fetchone()
+        if artista is None:
+            return jsonify({"error": "Artista no encontrado"}), 404
+
+        cursor.execute(
+            """
+            SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
+                   c.es_explicita, c.ruta_archivo_audio, c.id_album,
+                   al.titulo_album, al.anio_lanzamiento,
+                   ar.nombre_artistico AS artista_principal
+            FROM cancion c
+            JOIN cancion_artista ca
+              ON ca.id_cancion = c.id_cancion AND ca.rol = 'PRINCIPAL'
+            JOIN artista ar ON ar.id_usuario = ca.id_artista
+            LEFT JOIN album al ON al.id_album = c.id_album
+            WHERE ca.id_artista = %s
+            ORDER BY c.id_cancion
+            """,
+            (id_artista,),
+        )
+        canciones = cursor.fetchall()
+
+    for cancion in canciones:
+        cancion["es_explicita"] = bool(cancion["es_explicita"])
+
+    return jsonify(
+        {
+            "artista": artista,
+            "canciones": canciones,
+            "imagen": _clase_gradiente(id_artista),
+        }
+    )
+
+
+@app.get("/api/usuario/<int:id_usuario>")
+@api_login_required
+def api_usuario_detalle(id_usuario: int):
+    """Devuelve el detalle de un usuario con reproducciones recientes."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_usuario_publico WHERE id_usuario = %s",
+            (id_usuario,),
+        )
+        usuario = cursor.fetchone()
+        if usuario is None:
+            return jsonify({"error": "Usuario no encontrado"}), 404
+
+        cursor.execute(
+            """
+            SELECT id_cancion, titulo_cancion, fecha_hora_reproduccion,
+                   segundos_escuchados, origen
+            FROM vw_reproduccion_analitica
+            WHERE id_oyente = %s
+            ORDER BY fecha_hora_reproduccion DESC
+            LIMIT 50
+            """,
+            (id_usuario,),
+        )
+        reproducciones = cursor.fetchall()
+
+    for rep in reproducciones:
+        if rep["fecha_hora_reproduccion"] is not None:
+            rep["fecha_hora_reproduccion"] = rep[
+                "fecha_hora_reproduccion"
+            ].isoformat()
+
+    return jsonify({"usuario": usuario, "reproducciones": reproducciones})
+
+
+@app.get("/api/playlist/<int:id_playlist>")
+@api_login_required
+def api_playlist_detalle(id_playlist: int):
+    """Devuelve el detalle de una playlist con sus canciones."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT * FROM vw_playlist_publica WHERE id_playlist = %s",
+            (id_playlist,),
+        )
+        playlist = cursor.fetchone()
+        if playlist is None:
+            return jsonify({"error": "Playlist no encontrada"}), 404
+
+        cursor.execute(
+            """
+            SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
+                   c.es_explicita, c.ruta_archivo_audio, c.id_album,
+                   al.titulo_album, al.anio_lanzamiento,
+                   ar.nombre_artistico AS artista_principal,
+                   pc.orden
+            FROM playlist_cancion pc
+            JOIN cancion c ON c.id_cancion = pc.id_cancion
+            LEFT JOIN album al ON al.id_album = c.id_album
+            LEFT JOIN cancion_artista ca
+              ON ca.id_cancion = c.id_cancion AND ca.rol = 'PRINCIPAL'
+            LEFT JOIN artista ar ON ar.id_usuario = ca.id_artista
+            WHERE pc.id_playlist = %s
+            ORDER BY pc.orden
+            """,
+            (id_playlist,),
+        )
+        canciones = cursor.fetchall()
+
+    for cancion in canciones:
+        cancion["es_explicita"] = bool(cancion["es_explicita"])
+
+    return jsonify(
+        {
+            "playlist": playlist,
+            "canciones": canciones,
+        }
+    )
 
 
 # ----------------------------------------------------------------------------

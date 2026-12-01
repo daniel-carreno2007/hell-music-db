@@ -104,6 +104,56 @@ def main() -> int:
             "El registro no devolvio ok=true"
         )
 
+        # --- Vistas de detalle ( Fase 2 y 3 ) ---
+        respuesta = cliente.get("/api/album/1")
+        assert respuesta.status_code == 200, "GET /api/album/1 no devolvio 200"
+        datos_album = respuesta.get_json()
+        assert "album" in datos_album, "Falta clave 'album' en /api/album/1"
+        assert "canciones" in datos_album, "Falta clave 'canciones' en /api/album/1"
+        assert "imagen" in datos_album, "Falta clave 'imagen' en /api/album/1"
+        assert datos_album["album"]["titulo_album"] == "Horizonte Nocturno"
+
+        respuesta = cliente.get("/api/artista/4")
+        assert respuesta.status_code == 200, "GET /api/artista/4 no devolvio 200"
+        datos_artista = respuesta.get_json()
+        assert "artista" in datos_artista, "Falta clave 'artista' en /api/artista/4"
+        assert datos_artista["artista"]["nombre_artistico"] == "Aurora Vega"
+
+        respuesta = cliente.get("/api/playlist/1")
+        assert respuesta.status_code == 200, "GET /api/playlist/1 no devolvio 200"
+        datos_playlist = respuesta.get_json()
+        assert (
+            "playlist" in datos_playlist
+        ), "Falta clave 'playlist' en /api/playlist/1"
+        assert datos_playlist["playlist"]["nombre_playlist"] == "Road trip 01"
+
+        # 404 para id inexistente
+        respuesta = cliente.get("/api/album/999999")
+        assert respuesta.status_code == 404, "ID inexistente deberia devolver 404"
+
+        # Ruta HTML de detalle (GET /album/1)
+        respuesta = cliente.get("/album/1")
+        assert respuesta.status_code == 200, "GET /album/1 no devolvio 200"
+        html = respuesta.get_data(as_text=True)
+        assert "Horizonte Nocturno" in html, "El HTML no contiene el titulo del album"
+        assert "boton-reproducir-detalle" in html, (
+            "El HTML no contiene botones de reproduccion de detalle"
+        )
+
+        # Reproduccion desde detalle (origen ALBUM)
+        respuesta = cliente.post(
+            "/api/reproduccion",
+            json={
+                "id_cancion": 1,
+                "segundos_escuchados": 10,
+                "origen": "ALBUM",
+            },
+        )
+        assert respuesta.status_code == 200, "Reproduccion desde detalle fallo"
+        assert respuesta.get_json().get("ok") is True, (
+            "Reproduccion desde detalle no devolvio ok=true"
+        )
+
         respuesta = cliente.get("/api/inicio")
         assert respuesta.status_code == 200, "GET /api/inicio no devolvio 200"
         inicio = respuesta.get_json()
