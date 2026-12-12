@@ -120,6 +120,25 @@ def _verificar_esquema_web() -> None:
                 (DB_NAME,),
             )
             fila = cursor.fetchone()
+
+            cursor.execute(
+                """
+                SELECT TABLE_NAME, COLUMN_NAME
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = %s
+                  AND (
+                        (TABLE_NAME = 'artista' AND COLUMN_NAME = 'foto_url')
+                     OR (TABLE_NAME = 'cancion' AND COLUMN_NAME = 'jamendo_id')
+                     OR (TABLE_NAME = 'calificacion' AND COLUMN_NAME = 'puntaje')
+                     OR (TABLE_NAME = 'playlist' AND COLUMN_NAME = 'es_favoritos')
+                  )
+                """,
+                (DB_NAME,),
+            )
+            columnas_hibridas = {
+                (fila_h["TABLE_NAME"], fila_h["COLUMN_NAME"])
+                for fila_h in cursor.fetchall()
+            }
     finally:
         conexion.close()
 
@@ -127,6 +146,18 @@ def _verificar_esquema_web() -> None:
         raise RuntimeError(
             "Falta la columna usuario.es_admin. Ejecute la migracion "
             "'sql/07_web.sql' antes de iniciar la aplicacion."
+        )
+
+    esperadas_hibridas = {
+        ("artista", "foto_url"),
+        ("cancion", "jamendo_id"),
+        ("calificacion", "puntaje"),
+        ("playlist", "es_favoritos"),
+    }
+    if columnas_hibridas != esperadas_hibridas:
+        raise RuntimeError(
+            "Falta aplicar la migracion hibrida 'sql/09_hybrid_jamendo.sql' "
+            "antes de iniciar la aplicacion."
         )
 
 
@@ -168,6 +199,213 @@ def admin_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+# ----------------------------------------------------------------------------
+# Utilidades de la version hibrida: generos, calificaciones, favoritos.
+# ----------------------------------------------------------------------------
+def _enriquecer_canciones(cursor, canciones, id_oyente=None):
+    """Agrega generos, portada, calificaciones y favorito a una lista.
+
+    Campos agregados por cancion: `generos` (lista), `genero_principal`,
+    `genero` (alias), `portada_url` (propia o del album), `album_portada_url`,
+    `licencia_url`, `jamendo_id`, `puntaje_promedio`, `total_calificaciones`,
+    `mi_puntaje`, `es_favorita`/`es_favorito`, `tiene_reproduccion` e
+    `id_artista` (artista principal, para enlazar a `/artista/<id>`).
+    """
+    if not canciones:
+        return canciones
+
+    ids = [cancion["id_cancion"] for cancion in canciones]
+    marcadores = ", ".join(["%s"] * len(ids))
+
+    cursor.execute(
+        f"""
+        SELECT cg.id_cancion, g.id_genero, g.nombre_genero
+        FROM cancion_genero cg
+        JOIN genero g ON g.id_genero = cg.id_genero
+        WHERE cg.id_cancion IN ({marcadores})
+        ORDER BY cg.id_cancion, cg.id_genero
+        """,
+        ids,
+    )
+    generos = {}
+    for fila in cursor.fetchall():
+        generos.setdefault(fila["id_cancion"], []).append(
+            {"id_genero": fila["id_genero"], "nombre_genero": fila["nombre_genero"]}
+        )
+
+    cursor.execute(
+        f"""
+        SELECT c.id_cancion, c.portada_url, c.licencia_url, c.jamendo_id,
+               al.portada_url AS album_portada_url
+        FROM cancion c
+        LEFT JOIN album al ON al.id_album = c.id_album
+        WHERE c.id_cancion IN ({marcadores})
+        """,
+        ids,
+    )
+    portadas = {fila["id_cancion"]: fila for fila in cursor.fetchall()}
+
+    cursor.execute(
+        f"""
+        SELECT ca.id_cancion, ca.id_artista
+        FROM cancion_artista ca
+        WHERE ca.rol = 'PRINCIPAL' AND ca.id_cancion IN ({marcadores})
+        """,
+        ids,
+    )
+    artistas_principales = {
+        fila["id_cancion"]: fila["id_artista"] for fila in cursor.fetchall()
+    }
+
+    cursor.execute(
+        f"""
+        SELECT id_cancion, AVG(puntaje) AS puntaje_promedio,
+               COUNT(*) AS total_calificaciones
+        FROM calificacion
+        WHERE id_cancion IN ({marcadores})
+        GROUP BY id_cancion
+        """,
+        ids,
+    )
+    agregados = {fila["id_cancion"]: fila for fila in cursor.fetchall()}
+
+    mi_puntaje = {}
+    favoritas = set()
+    reproducidas = set()
+    if id_oyente is not None:
+        cursor.execute(
+            f"""
+            SELECT id_cancion, puntaje FROM calificacion
+            WHERE id_oyente = %s AND id_cancion IN ({marcadores})
+            """,
+            [id_oyente] + ids,
+        )
+        mi_puntaje = {
+            fila["id_cancion"]: int(fila["puntaje"]) for fila in cursor.fetchall()
+        }
+
+        cursor.execute(
+            f"""
+            SELECT pc.id_cancion
+            FROM playlist_cancion pc
+            JOIN playlist p ON p.id_playlist = pc.id_playlist
+            WHERE p.id_oyente = %s AND p.es_favoritos = TRUE
+              AND pc.id_cancion IN ({marcadores})
+            """,
+            [id_oyente] + ids,
+        )
+        favoritas = {fila["id_cancion"] for fila in cursor.fetchall()}
+
+        cursor.execute(
+            f"""
+            SELECT DISTINCT id_cancion FROM reproduccion
+            WHERE id_oyente = %s AND id_cancion IN ({marcadores})
+            """,
+            [id_oyente] + ids,
+        )
+        reproducidas = {fila["id_cancion"] for fila in cursor.fetchall()}
+
+    for cancion in canciones:
+        id_cancion = cancion["id_cancion"]
+        lista_generos = generos.get(id_cancion, [])
+        cancion["generos"] = lista_generos
+        cancion["genero_principal"] = (
+            lista_generos[0]["nombre_genero"] if lista_generos else None
+        )
+        cancion["genero"] = cancion["genero_principal"]
+
+        datos_portada = portadas.get(id_cancion, {})
+        cancion["album_portada_url"] = datos_portada.get("album_portada_url")
+        cancion["portada_url"] = (
+            datos_portada.get("portada_url") or cancion["album_portada_url"]
+        )
+        cancion["licencia_url"] = datos_portada.get("licencia_url")
+        cancion["jamendo_id"] = datos_portada.get("jamendo_id")
+        cancion["id_artista"] = cancion.get("id_artista") or artistas_principales.get(
+            id_cancion
+        )
+
+        agregado = agregados.get(id_cancion)
+        promedio = agregado["puntaje_promedio"] if agregado else None
+        cancion["puntaje_promedio"] = float(promedio) if promedio is not None else None
+        cancion["total_calificaciones"] = (
+            int(agregado["total_calificaciones"]) if agregado else 0
+        )
+        cancion["mi_puntaje"] = mi_puntaje.get(id_cancion)
+        cancion["es_favorita"] = id_cancion in favoritas
+        cancion["es_favorito"] = cancion["es_favorita"]
+        cancion["tiene_reproduccion"] = id_cancion in reproducidas
+
+    return canciones
+
+
+def _formato_duracion_total(segundos: int) -> str:
+    """Formatea una duracion total en segundos: '12 min', '1 h 5 min'."""
+    total = max(0, int(segundos or 0))
+    horas, resto = divmod(total, 3600)
+    minutos, segs = divmod(resto, 60)
+    if horas:
+        return f"{horas} h {minutos} min" if minutos else f"{horas} h"
+    if minutos:
+        return f"{minutos} min"
+    return f"{segs} s"
+
+
+def _primera_cancion_reproducible(canciones):
+    """Primera cancion con audio disponible (o la primera si ninguna tiene)."""
+    for cancion in canciones:
+        if cancion.get("ruta_archivo_audio"):
+            return cancion
+    return canciones[0] if canciones else None
+
+
+def _obtener_playlist_favoritos(cursor, id_oyente):
+    """Devuelve (get-or-create) la playlist del sistema 'Me gusta' del oyente."""
+    cursor.execute(
+        """
+        SELECT id_playlist FROM playlist
+        WHERE id_oyente = %s AND es_favoritos = TRUE
+        ORDER BY id_playlist
+        LIMIT 1
+        """,
+        (id_oyente,),
+    )
+    fila = cursor.fetchone()
+    if fila is not None:
+        return fila["id_playlist"]
+
+    # Una playlist manual llamada "Me gusta" se promueve a favoritos.
+    cursor.execute(
+        """
+        SELECT id_playlist FROM playlist
+        WHERE id_oyente = %s AND nombre_playlist = 'Me gusta'
+        LIMIT 1
+        """,
+        (id_oyente,),
+    )
+    fila = cursor.fetchone()
+    if fila is not None:
+        cursor.execute(
+            "UPDATE playlist SET es_favoritos = TRUE, es_publica = FALSE "
+            "WHERE id_playlist = %s",
+            (fila["id_playlist"],),
+        )
+        return fila["id_playlist"]
+
+    cursor.execute("SELECT COALESCE(MAX(id_playlist), 0) + 1 AS siguiente FROM playlist")
+    nuevo_id = cursor.fetchone()["siguiente"]
+    cursor.execute(
+        """
+        INSERT INTO playlist (
+            id_playlist, id_oyente, nombre_playlist, tematica,
+            fecha_creacion, es_publica, es_favoritos
+        ) VALUES (%s, %s, 'Me gusta', NULL, CURDATE(), FALSE, TRUE)
+        """,
+        (nuevo_id, id_oyente),
+    )
+    return nuevo_id
 
 
 # ----------------------------------------------------------------------------
@@ -277,6 +515,20 @@ def detalle_album(id_album: int):
             (id_album,),
         )
         canciones = cursor.fetchall()
+        canciones = _enriquecer_canciones(cursor, canciones, session["user_id"])
+
+        # La vista no expone el artista del album: se lee de la tabla.
+        cursor.execute(
+            "SELECT id_artista FROM album WHERE id_album = %s", (id_album,)
+        )
+        fila_artista = cursor.fetchone()
+        if fila_artista is not None:
+            album["id_artista"] = fila_artista["id_artista"]
+
+    total_segundos = sum(int(c["duracion_segundos"] or 0) for c in canciones)
+    album["total_canciones"] = len(canciones)
+    album["duracion_total_segundos"] = total_segundos
+    album["duracion_total_formato"] = _formato_duracion_total(total_segundos)
 
     for cancion in canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
@@ -288,6 +540,7 @@ def detalle_album(id_album: int):
         "detalle_album.html",
         album=album,
         canciones=canciones,
+        primera_cancion=_primera_cancion_reproducible(canciones),
         gradiente_album=_clase_gradiente(id_album),
     )
 
@@ -298,8 +551,21 @@ def detalle_artista(id_artista: int):
     """Detalle de un artista con lista de canciones principales."""
     with get_db().cursor() as cursor:
         cursor.execute(
-            "SELECT * FROM vw_artista_publico WHERE id_usuario = %s",
-            (id_artista,),
+            """
+            SELECT v.id_usuario, v.nombre_artistico, v.biografia,
+                   v.tipo_artista, v.pais_origen,
+                   a.foto_url, a.jamendo_id, a.id_disquera,
+                   EXISTS (
+                       SELECT 1 FROM seguir_artista s
+                       WHERE s.id_artista = v.id_usuario AND s.id_oyente = %s
+                   ) AS lo_sigo,
+                   (SELECT COUNT(*) FROM seguir_artista s
+                    WHERE s.id_artista = v.id_usuario) AS total_seguidores
+            FROM vw_artista_publico v
+            JOIN artista a ON a.id_usuario = v.id_usuario
+            WHERE v.id_usuario = %s
+            """,
+            (session["user_id"], id_artista),
         )
         artista = cursor.fetchone()
         if artista is None:
@@ -309,13 +575,19 @@ def detalle_artista(id_artista: int):
                 ),
                 404,
             )
+        artista["lo_sigo"] = bool(artista["lo_sigo"])
+        artista["total_seguidores"] = int(artista["total_seguidores"])
 
         cursor.execute(
             """
             SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
                    c.es_explicita, c.ruta_archivo_audio, c.id_album,
                    al.titulo_album, al.anio_lanzamiento,
-                   ar.nombre_artistico AS artista_principal
+                   al.portada_url AS album_portada_url,
+                   ar.id_usuario AS id_artista,
+                   ar.nombre_artistico AS artista_principal,
+                   (SELECT COUNT(*) FROM reproduccion r
+                     WHERE r.id_cancion = c.id_cancion) AS total_reproducciones
             FROM cancion c
             JOIN cancion_artista ca
               ON ca.id_cancion = c.id_cancion AND ca.rol = 'PRINCIPAL'
@@ -327,10 +599,30 @@ def detalle_artista(id_artista: int):
             (id_artista,),
         )
         canciones = cursor.fetchall()
+        canciones = _enriquecer_canciones(cursor, canciones, session["user_id"])
+
+        cursor.execute(
+            """
+            SELECT id_album, titulo_album, anio_lanzamiento, portada_url
+            FROM album
+            WHERE id_artista = %s
+            ORDER BY anio_lanzamiento DESC, titulo_album
+            """,
+            (id_artista,),
+        )
+        albumes = cursor.fetchall()
+
+    artista["total_canciones"] = len(canciones)
+    artista["total_albumes"] = len(albumes)
+    for album in albumes:
+        album["gradiente"] = _clase_gradiente(album["id_album"])
 
     for cancion in canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
         cancion["gradiente"] = _clase_gradiente(cancion["id_cancion"])
+        cancion["total_reproducciones"] = int(
+            cancion.get("total_reproducciones") or 0
+        )
         dur = int(cancion["duracion_segundos"])
         cancion["duracion_formato"] = "{}:{:02d}".format(dur // 60, dur % 60)
 
@@ -338,6 +630,8 @@ def detalle_artista(id_artista: int):
         "detalle_artista.html",
         artista=artista,
         canciones=canciones,
+        albumes=albumes,
+        primera_cancion=_primera_cancion_reproducible(canciones),
         gradiente_artista=_clase_gradiente(id_artista),
     )
 
@@ -393,9 +687,23 @@ def detalle_usuario(id_usuario: int):
 def detalle_playlist(id_playlist: int):
     """Detalle de una playlist con lista de canciones."""
     with get_db().cursor() as cursor:
+        # Directo (no vw_playlist_publica): el dueno debe ver su playlist
+        # privada "Me gusta" aunque es_publica = FALSE.
         cursor.execute(
-            "SELECT * FROM vw_playlist_publica WHERE id_playlist = %s",
-            (id_playlist,),
+            """
+            SELECT p.id_playlist, p.nombre_playlist, p.tematica,
+                   p.fecha_creacion, p.es_publica, p.es_favoritos,
+                   o.apodo_publico AS creador,
+                   (SELECT COUNT(*) FROM playlist_cancion pc2
+                    WHERE pc2.id_playlist = p.id_playlist) AS num_canciones,
+                   (SELECT COUNT(*) FROM playlist_seguidor ps
+                    WHERE ps.id_playlist = p.id_playlist) AS num_seguidores
+            FROM playlist p
+            JOIN oyente o ON o.id_usuario = p.id_oyente
+            WHERE p.id_playlist = %s
+              AND (p.es_publica = TRUE OR p.id_oyente = %s)
+            """,
+            (id_playlist, session["user_id"]),
         )
         playlist = cursor.fetchone()
         if playlist is None:
@@ -411,6 +719,8 @@ def detalle_playlist(id_playlist: int):
             SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
                    c.es_explicita, c.ruta_archivo_audio, c.id_album,
                    al.titulo_album, al.anio_lanzamiento,
+                   al.portada_url AS album_portada_url,
+                   ar.id_usuario AS id_artista,
                    ar.nombre_artistico AS artista_principal,
                    pc.orden
             FROM playlist_cancion pc
@@ -425,6 +735,7 @@ def detalle_playlist(id_playlist: int):
             (id_playlist,),
         )
         canciones = cursor.fetchall()
+        canciones = _enriquecer_canciones(cursor, canciones, session["user_id"])
 
     for cancion in canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
@@ -436,8 +747,18 @@ def detalle_playlist(id_playlist: int):
         "detalle_playlist.html",
         playlist=playlist,
         canciones=canciones,
+        primera_cancion=_primera_cancion_reproducible(canciones),
         gradiente_playlist=_clase_gradiente(id_playlist),
     )
+
+
+@app.get("/favoritos")
+@login_required
+def favoritos():
+    """Redirige a la playlist del sistema 'Me gusta' del oyente."""
+    with get_db().cursor() as cursor:
+        id_playlist = _obtener_playlist_favoritos(cursor, session["user_id"])
+    return redirect(url_for("detalle_playlist", id_playlist=id_playlist))
 
 
 @app.get("/admin")
@@ -569,44 +890,109 @@ def admin():
 @app.get("/api/canciones")
 @api_login_required
 def api_canciones():
-    """Busca canciones por titulo, artista o album."""
-    consulta = (request.args.get("q") or "").strip()
-    columnas = (
-        "id_cancion, titulo_cancion, duracion_segundos, es_explicita, "
-        "ruta_archivo_audio, id_album, titulo_album, anio_lanzamiento, "
-        "artista_principal"
-    )
+    """Busca canciones por titulo, artista, album o genero.
 
-    with get_db().cursor() as cursor:
-        if consulta:
-            patron = f"%{consulta}%"
-            cursor.execute(
-                f"""
-                SELECT {columnas}
-                FROM vw_catalogo_canciones
-                WHERE titulo_cancion LIKE %s
-                   OR artista_principal LIKE %s
-                   OR titulo_album LIKE %s
-                ORDER BY titulo_cancion
-                LIMIT 50
-                """,
-                (patron, patron, patron),
-            )
-        else:
-            cursor.execute(
-                f"""
-                SELECT {columnas}
-                FROM vw_catalogo_canciones
-                ORDER BY titulo_cancion
-                LIMIT 20
+    Parametros: `q` (texto libre, tambien busca por nombre de genero) y
+    `genero` (id numerico o nombre de genero). Incluye generos, portada,
+    promedio/total de calificaciones, `mi_puntaje` del oyente en sesion y
+    `es_favorita` segun su playlist del sistema.
+    """
+    consulta = (request.args.get("q") or "").strip()
+    genero = (request.args.get("genero") or "").strip()
+
+    condiciones = []
+    parametros = []
+    if consulta:
+        patron = f"%{consulta}%"
+        condiciones.append(
+            """
+            (c.titulo_cancion LIKE %s
+             OR ap.nombre_artistico LIKE %s
+             OR al.titulo_album LIKE %s
+             OR EXISTS (
+                    SELECT 1 FROM cancion_genero cg
+                    JOIN genero g ON g.id_genero = cg.id_genero
+                    WHERE cg.id_cancion = c.id_cancion
+                      AND g.nombre_genero LIKE %s))
+            """
+        )
+        parametros.extend([patron, patron, patron, patron])
+
+    if genero:
+        if genero.isdigit():
+            condiciones.append(
+                """
+                EXISTS (
+                    SELECT 1 FROM cancion_genero cg
+                    WHERE cg.id_cancion = c.id_cancion AND cg.id_genero = %s)
                 """
             )
+            parametros.append(int(genero))
+        else:
+            condiciones.append(
+                """
+                EXISTS (
+                    SELECT 1 FROM cancion_genero cg
+                    JOIN genero g ON g.id_genero = cg.id_genero
+                    WHERE cg.id_cancion = c.id_cancion
+                      AND g.nombre_genero LIKE %s)
+                """
+            )
+            parametros.append(f"%{genero}%")
+
+    limite = 50 if (consulta or genero) else 20
+    clausula_where = f"WHERE {' AND '.join(condiciones)}" if condiciones else ""
+
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            f"""
+            SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
+                   c.es_explicita, c.ruta_archivo_audio, c.id_album,
+                   al.titulo_album, al.anio_lanzamiento,
+                   ca.id_artista AS id_artista,
+                   ap.nombre_artistico AS artista_principal,
+                   al.portada_url AS album_portada_url
+            FROM cancion c
+            LEFT JOIN album al ON al.id_album = c.id_album
+            LEFT JOIN cancion_artista ca
+              ON ca.id_cancion = c.id_cancion AND ca.rol = 'PRINCIPAL'
+            LEFT JOIN artista ap ON ap.id_usuario = ca.id_artista
+            {clausula_where}
+            ORDER BY c.titulo_cancion
+            LIMIT {limite}
+            """,
+            parametros,
+        )
         canciones = cursor.fetchall()
+        canciones = _enriquecer_canciones(cursor, canciones, session["user_id"])
 
     for cancion in canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
 
     return jsonify(canciones)
+
+
+@app.get("/api/generos")
+@api_login_required
+def api_generos():
+    """Lista los generos con el conteo de canciones registradas."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT g.id_genero, g.nombre_genero,
+                   COUNT(cg.id_cancion) AS total_canciones
+            FROM genero g
+            LEFT JOIN cancion_genero cg ON cg.id_genero = g.id_genero
+            GROUP BY g.id_genero, g.nombre_genero
+            ORDER BY total_canciones DESC, g.nombre_genero
+            """
+        )
+        generos = cursor.fetchall()
+
+    for genero in generos:
+        genero["total_canciones"] = int(genero["total_canciones"])
+
+    return jsonify(generos)
 
 
 @app.get("/api/inicio")
@@ -635,15 +1021,17 @@ def api_inicio():
 
         cursor.execute(
             """
-            SELECT id_album,
-                   titulo_album,
-                   anio_lanzamiento,
-                   tipo_produccion,
-                   portada_url,
-                   nombre_artistico,
-                   disquera
-            FROM vw_album_detalle
-            ORDER BY anio_lanzamiento DESC, titulo_album
+            SELECT v.id_album,
+                   v.titulo_album,
+                   v.anio_lanzamiento,
+                   v.tipo_produccion,
+                   v.portada_url,
+                   v.nombre_artistico,
+                   v.disquera,
+                   (SELECT a.id_artista FROM album a
+                     WHERE a.id_album = v.id_album) AS id_artista
+            FROM vw_album_detalle v
+            ORDER BY v.anio_lanzamiento DESC, v.titulo_album
             LIMIT 12
             """
         )
@@ -651,17 +1039,40 @@ def api_inicio():
 
         cursor.execute(
             """
-            SELECT id_usuario,
-                   nombre_artistico,
-                   biografia,
-                   tipo_artista,
-                   pais_origen
-            FROM vw_artista_publico
-            ORDER BY nombre_artistico
+            SELECT v.id_usuario,
+                   v.nombre_artistico,
+                   v.biografia,
+                   v.tipo_artista,
+                   v.pais_origen,
+                   a.foto_url,
+                   a.jamendo_id,
+                   EXISTS (
+                       SELECT 1 FROM seguir_artista s
+                       WHERE s.id_artista = v.id_usuario AND s.id_oyente = %s
+                   ) AS lo_sigo,
+                   (SELECT COUNT(*) FROM seguir_artista s
+                    WHERE s.id_artista = v.id_usuario) AS total_seguidores
+            FROM vw_artista_publico v
+            JOIN artista a ON a.id_usuario = v.id_usuario
+            ORDER BY v.nombre_artistico
             LIMIT 12
-            """
+            """,
+            (session["user_id"],),
         )
         artistas = cursor.fetchall()
+
+        cursor.execute(
+            """
+            SELECT g.id_genero, g.nombre_genero,
+                   COUNT(cg.id_cancion) AS total_canciones
+            FROM genero g
+            LEFT JOIN cancion_genero cg ON cg.id_genero = g.id_genero
+            GROUP BY g.id_genero, g.nombre_genero
+            ORDER BY total_canciones DESC, g.nombre_genero
+            LIMIT 30
+            """
+        )
+        generos = cursor.fetchall()
 
         cursor.execute(
             f"""
@@ -678,6 +1089,11 @@ def api_inicio():
         )
         recientes = cursor.fetchall()
 
+        top_canciones = _enriquecer_canciones(
+            cursor, top_canciones, session["user_id"]
+        )
+        recientes = _enriquecer_canciones(cursor, recientes, session["user_id"])
+
     for cancion in top_canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
         cancion["reproducciones"] = int(cancion["reproducciones"])
@@ -689,12 +1105,20 @@ def api_inicio():
             ultima_reproduccion.isoformat() if ultima_reproduccion else None
         )
 
+    for artista in artistas:
+        artista["lo_sigo"] = bool(artista["lo_sigo"])
+        artista["total_seguidores"] = int(artista["total_seguidores"])
+
+    for genero in generos:
+        genero["total_canciones"] = int(genero["total_canciones"])
+
     return jsonify(
         {
             "top_canciones": top_canciones,
             "albumes": albumes,
             "artistas": artistas,
             "recientes": recientes,
+            "generos": generos,
         }
     )
 
@@ -832,6 +1256,19 @@ def api_album_detalle(id_album: int):
             (id_album,),
         )
         canciones = cursor.fetchall()
+        canciones = _enriquecer_canciones(cursor, canciones, session["user_id"])
+
+        cursor.execute(
+            "SELECT id_artista FROM album WHERE id_album = %s", (id_album,)
+        )
+        fila_artista = cursor.fetchone()
+        if fila_artista is not None:
+            album["id_artista"] = fila_artista["id_artista"]
+
+    total_segundos = sum(int(c["duracion_segundos"] or 0) for c in canciones)
+    album["total_canciones"] = len(canciones)
+    album["duracion_total_segundos"] = total_segundos
+    album["duracion_total_formato"] = _formato_duracion_total(total_segundos)
 
     for cancion in canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
@@ -851,19 +1288,38 @@ def api_artista_detalle(id_artista: int):
     """Devuelve el detalle de un artista con sus canciones principales."""
     with get_db().cursor() as cursor:
         cursor.execute(
-            "SELECT * FROM vw_artista_publico WHERE id_usuario = %s",
-            (id_artista,),
+            """
+            SELECT v.id_usuario, v.nombre_artistico, v.biografia,
+                   v.tipo_artista, v.pais_origen,
+                   a.foto_url, a.jamendo_id, a.id_disquera,
+                   EXISTS (
+                       SELECT 1 FROM seguir_artista s
+                       WHERE s.id_artista = v.id_usuario AND s.id_oyente = %s
+                   ) AS lo_sigo,
+                   (SELECT COUNT(*) FROM seguir_artista s
+                    WHERE s.id_artista = v.id_usuario) AS total_seguidores
+            FROM vw_artista_publico v
+            JOIN artista a ON a.id_usuario = v.id_usuario
+            WHERE v.id_usuario = %s
+            """,
+            (session["user_id"], id_artista),
         )
         artista = cursor.fetchone()
         if artista is None:
             return jsonify({"error": "Artista no encontrado"}), 404
+        artista["lo_sigo"] = bool(artista["lo_sigo"])
+        artista["total_seguidores"] = int(artista["total_seguidores"])
 
         cursor.execute(
             """
             SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
                    c.es_explicita, c.ruta_archivo_audio, c.id_album,
                    al.titulo_album, al.anio_lanzamiento,
-                   ar.nombre_artistico AS artista_principal
+                   al.portada_url AS album_portada_url,
+                   ar.id_usuario AS id_artista,
+                   ar.nombre_artistico AS artista_principal,
+                   (SELECT COUNT(*) FROM reproduccion r
+                     WHERE r.id_cancion = c.id_cancion) AS total_reproducciones
             FROM cancion c
             JOIN cancion_artista ca
               ON ca.id_cancion = c.id_cancion AND ca.rol = 'PRINCIPAL'
@@ -875,14 +1331,33 @@ def api_artista_detalle(id_artista: int):
             (id_artista,),
         )
         canciones = cursor.fetchall()
+        canciones = _enriquecer_canciones(cursor, canciones, session["user_id"])
+
+        cursor.execute(
+            """
+            SELECT id_album, titulo_album, anio_lanzamiento, portada_url
+            FROM album
+            WHERE id_artista = %s
+            ORDER BY anio_lanzamiento DESC, titulo_album
+            """,
+            (id_artista,),
+        )
+        albumes = cursor.fetchall()
+
+    artista["total_canciones"] = len(canciones)
+    artista["total_albumes"] = len(albumes)
 
     for cancion in canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
+        cancion["total_reproducciones"] = int(
+            cancion.get("total_reproducciones") or 0
+        )
 
     return jsonify(
         {
             "artista": artista,
             "canciones": canciones,
+            "albumes": albumes,
             "imagen": _clase_gradiente(id_artista),
         }
     )
@@ -929,8 +1404,20 @@ def api_playlist_detalle(id_playlist: int):
     """Devuelve el detalle de una playlist con sus canciones."""
     with get_db().cursor() as cursor:
         cursor.execute(
-            "SELECT * FROM vw_playlist_publica WHERE id_playlist = %s",
-            (id_playlist,),
+            """
+            SELECT p.id_playlist, p.nombre_playlist, p.tematica,
+                   p.fecha_creacion, p.es_publica, p.es_favoritos,
+                   o.apodo_publico AS creador,
+                   (SELECT COUNT(*) FROM playlist_cancion pc2
+                    WHERE pc2.id_playlist = p.id_playlist) AS num_canciones,
+                   (SELECT COUNT(*) FROM playlist_seguidor ps
+                    WHERE ps.id_playlist = p.id_playlist) AS num_seguidores
+            FROM playlist p
+            JOIN oyente o ON o.id_usuario = p.id_oyente
+            WHERE p.id_playlist = %s
+              AND (p.es_publica = TRUE OR p.id_oyente = %s)
+            """,
+            (id_playlist, session["user_id"]),
         )
         playlist = cursor.fetchone()
         if playlist is None:
@@ -941,6 +1428,8 @@ def api_playlist_detalle(id_playlist: int):
             SELECT c.id_cancion, c.titulo_cancion, c.duracion_segundos,
                    c.es_explicita, c.ruta_archivo_audio, c.id_album,
                    al.titulo_album, al.anio_lanzamiento,
+                   al.portada_url AS album_portada_url,
+                   ar.id_usuario AS id_artista,
                    ar.nombre_artistico AS artista_principal,
                    pc.orden
             FROM playlist_cancion pc
@@ -955,6 +1444,7 @@ def api_playlist_detalle(id_playlist: int):
             (id_playlist,),
         )
         canciones = cursor.fetchall()
+        canciones = _enriquecer_canciones(cursor, canciones, session["user_id"])
 
     for cancion in canciones:
         cancion["es_explicita"] = bool(cancion["es_explicita"])
@@ -965,6 +1455,171 @@ def api_playlist_detalle(id_playlist: int):
             "canciones": canciones,
         }
     )
+
+
+# ----------------------------------------------------------------------------
+# Interaccion social: calificaciones, Me gusta y seguir artistas.
+# ----------------------------------------------------------------------------
+@app.post("/api/canciones/<int:id_cancion>/calificacion")
+@api_login_required
+def api_calificar_cancion(id_cancion: int):
+    """Califica una cancion (1..5). Exige una reproduccion previa del oyente.
+
+    Upsert sobre calificacion; el trigger trg_calificacion_auditoria_update
+    audita los cambios de puntaje en auditoria_calificacion.
+    """
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({"error": "Se espera un cuerpo JSON."}), 400
+
+    puntaje_crudo = datos.get("puntaje")
+    if isinstance(puntaje_crudo, bool):
+        return jsonify({"error": "El puntaje debe ser un entero entre 1 y 5."}), 400
+    try:
+        puntaje = int(puntaje_crudo)
+    except (TypeError, ValueError):
+        return jsonify({"error": "El puntaje debe ser un entero entre 1 y 5."}), 400
+    if isinstance(puntaje_crudo, float) and not puntaje_crudo.is_integer():
+        return jsonify({"error": "El puntaje debe ser un entero entre 1 y 5."}), 400
+    if puntaje < 1 or puntaje > 5:
+        return jsonify({"error": "El puntaje debe estar entre 1 y 5."}), 400
+
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT id_cancion FROM cancion WHERE id_cancion = %s",
+            (id_cancion,),
+        )
+        if cursor.fetchone() is None:
+            return jsonify({"error": "La cancion no existe."}), 404
+
+        cursor.execute(
+            """
+            SELECT 1 AS hay_reproduccion FROM reproduccion
+            WHERE id_oyente = %s AND id_cancion = %s
+            LIMIT 1
+            """,
+            (session["user_id"], id_cancion),
+        )
+        if cursor.fetchone() is None:
+            return (
+                jsonify(
+                    {
+                        "error": (
+                            "Debes reproducir la cancion al menos una vez "
+                            "antes de calificarla."
+                        )
+                    }
+                ),
+                403,
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO calificacion (
+                id_oyente, id_cancion, puntaje, valor, fecha_calificacion
+            ) VALUES (%s, %s, %s, %s, CURDATE())
+            ON DUPLICATE KEY UPDATE
+                puntaje = VALUES(puntaje),
+                valor = VALUES(valor),
+                fecha_calificacion = VALUES(fecha_calificacion)
+            """,
+            (session["user_id"], id_cancion, puntaje, puntaje),
+        )
+
+    return jsonify({"ok": True, "puntaje": puntaje})
+
+
+@app.post("/api/canciones/<int:id_cancion>/favorito")
+@api_login_required
+def api_favorito_cancion(id_cancion: int):
+    """Alterna "Me gusta" sobre la playlist del sistema del oyente."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT id_cancion FROM cancion WHERE id_cancion = %s",
+            (id_cancion,),
+        )
+        if cursor.fetchone() is None:
+            return jsonify({"error": "La cancion no existe."}), 404
+
+        id_playlist = _obtener_playlist_favoritos(cursor, session["user_id"])
+
+        cursor.execute(
+            """
+            SELECT 1 AS ya_esta FROM playlist_cancion
+            WHERE id_playlist = %s AND id_cancion = %s
+            """,
+            (id_playlist, id_cancion),
+        )
+        if cursor.fetchone() is not None:
+            cursor.execute(
+                """
+                DELETE FROM playlist_cancion
+                WHERE id_playlist = %s AND id_cancion = %s
+                """,
+                (id_playlist, id_cancion),
+            )
+            es_favorito = False
+        else:
+            cursor.execute(
+                """
+                SELECT COALESCE(MAX(orden), 0) + 1 AS siguiente_orden
+                FROM playlist_cancion WHERE id_playlist = %s
+                """,
+                (id_playlist,),
+            )
+            siguiente_orden = cursor.fetchone()["siguiente_orden"]
+            cursor.execute(
+                """
+                INSERT INTO playlist_cancion (
+                    id_playlist, id_cancion, orden, fecha_agregado
+                ) VALUES (%s, %s, %s, NOW())
+                """,
+                (id_playlist, id_cancion, siguiente_orden),
+            )
+            es_favorito = True
+
+    return jsonify({"ok": True, "es_favorito": es_favorito})
+
+
+@app.post("/api/artistas/<int:id_artista>/seguir")
+@api_login_required
+def api_seguir_artista(id_artista: int):
+    """Alterna seguir/dejar de seguir a un artista."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            "SELECT id_usuario FROM artista WHERE id_usuario = %s",
+            (id_artista,),
+        )
+        if cursor.fetchone() is None:
+            return jsonify({"error": "El artista no existe."}), 404
+
+        cursor.execute(
+            """
+            SELECT 1 AS ya_lo_sigue FROM seguir_artista
+            WHERE id_oyente = %s AND id_artista = %s
+            """,
+            (session["user_id"], id_artista),
+        )
+        if cursor.fetchone() is not None:
+            cursor.execute(
+                """
+                DELETE FROM seguir_artista
+                WHERE id_oyente = %s AND id_artista = %s
+                """,
+                (session["user_id"], id_artista),
+            )
+            lo_sigo = False
+        else:
+            cursor.execute(
+                """
+                INSERT INTO seguir_artista (id_oyente, id_artista)
+                VALUES (%s, %s)
+                """,
+                (session["user_id"], id_artista),
+            )
+            lo_sigo = True
+
+    return jsonify({"ok": True, "lo_sigo": lo_sigo})
 
 
 # ----------------------------------------------------------------------------

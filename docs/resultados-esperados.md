@@ -2,6 +2,16 @@
 
 Fecha de corte del seed: 2026-11-25. Generado ejecutando las consultas sobre SQLite con los mismos datos.
 
+> **Nota de alcance — seed vs. runtime Jamendo.** Todas las salidas siguientes
+> corresponden al seed SQL (`sql/04_seed.sql`: 200 canciones locales) y no
+> describen el runtime verificado tras sincronizar Jamendo. En el runtime
+> (MySQL local, puerto 3307) el catálogo quedó solo Jamendo: 482 canciones
+> Jamendo y 0 locales (`jamendo_id IS NULL`), 136 álbumes y 50 artistas. Una
+> instalación fresca sigue creando las 200 canciones locales del seed; para
+> reproducir el runtime hay que sincronizar Jamendo y limpiar las locales
+> (ver `README.md`, sección «Jamendo»). Las salidas de abajo no se reescriben
+> porque el seed no cambió.
+
 ## Consulta 1
 
 | posicion | id_cancion | titulo_cancion | total_reproducciones | oyentes_unicos |

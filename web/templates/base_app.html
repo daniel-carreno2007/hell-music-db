@@ -41,6 +41,12 @@
           </svg>
           <span>Buscar</span>
         </button>
+        <a class="nav-item" id="nav-favoritos" href="{{ url_for('favoritos') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+            <path d="M12 20.3 4.6 12.9a4.9 4.9 0 0 1 0-6.9 5 5 0 0 1 6.9 0l.5.5.5-.5a5 5 0 0 1 6.9 0 4.9 4.9 0 0 1 0 6.9Z"></path>
+          </svg>
+          <span>Me gusta</span>
+        </a>
         {% if session.get('es_admin') %}
         <a class="nav-item" href="{{ url_for('admin') }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
@@ -180,5 +186,6 @@
   <p class="toast" id="toast" role="status" hidden></p>
 
   {% block scripts %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/social.js') }}"></script>
 </body>
 </html>

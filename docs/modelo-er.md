@@ -10,6 +10,12 @@
 > no renderiza Mermaid, al final del documento está el resumen textual de
 > entidades y relaciones.
 
+> **Alcance del diagrama:** refleja el esquema tras las migraciones web 07, 08
+> y 09 (versión híbrida con Jamendo). No significa que una instalación fresca
+> ya sea solo Jamendo: el seed `sql/04_seed.sql` sigue creando 200 canciones
+> locales; el catálogo solo Jamendo (482 canciones, 136 álbumes, 50 artistas)
+> es el resultado de sincronizar y limpiar en runtime (ver `README.md`).
+
 ---
 
 ## 1. Diagrama ER
@@ -35,6 +41,7 @@ erDiagram
         string pais
         string tipo_usuario
         boolean activo
+        boolean es_admin
     }
     OYENTE {
         int id_usuario PK, FK
@@ -49,6 +56,9 @@ erDiagram
         string biografia
         string tipo_artista
         string pais_origen
+        string foto_url
+        bigint jamendo_id UK
+        int id_disquera FK
     }
     DISQUERA {
         int id_usuario PK, FK
@@ -75,6 +85,7 @@ erDiagram
         string portada_url
         int id_artista FK
         int id_disquera FK
+        bigint jamendo_id UK
     }
     CANCION {
         int id_cancion PK
@@ -86,6 +97,9 @@ erDiagram
         int id_album FK
         string proveedor
         string id_externo
+        bigint jamendo_id UK
+        string licencia_url
+        string portada_url
     }
     CANCION_ARTISTA {
         int id_cancion PK, FK
@@ -103,12 +117,13 @@ erDiagram
         string tematica
         date fecha_creacion
         boolean es_publica
+        boolean es_favoritos
     }
     PLAYLIST_CANCION {
         int id_playlist PK, FK
         int id_cancion PK, FK
         int orden
-        date fecha_agregado
+        timestamp fecha_agregado
     }
     PLAYLIST_SEGUIDOR {
         int id_playlist PK, FK
@@ -127,7 +142,22 @@ erDiagram
         int id_oyente PK, FK
         int id_cancion PK, FK
         int valor
+        int puntaje
         date fecha_calificacion
+    }
+    SEGUIR_ARTISTA {
+        int id_oyente PK, FK
+        int id_artista PK, FK
+        timestamp fecha_seguimiento
+    }
+    AUDITORIA_CALIFICACION {
+        bigint id_auditoria PK
+        int id_oyente
+        int id_cancion
+        int puntaje_anterior
+        int puntaje_nuevo
+        string usuario_bd
+        timestamp fecha_auditoria
     }
     FAVORITO_CANCION {
         int id_oyente PK, FK
@@ -166,12 +196,15 @@ erDiagram
     OYENTE ||--o{ FAVORITO_ALBUM : marca
     OYENTE ||--o{ FAVORITO_ARTISTA : sigue
     OYENTE ||--o{ PLAYLIST_SEGUIDOR : sigue
+    OYENTE ||--o{ SEGUIR_ARTISTA : sigue
     OYENTE ||--o{ REPRODUCCION : escucha
     ARTISTA ||--o{ ALBUM : publica
     ARTISTA ||--o{ CONTRATO_DERECHOS : firma
     ARTISTA ||--o{ CANCION_ARTISTA : interpreta
     DISQUERA ||--o{ CONTRATO_DERECHOS : contrata
     DISQUERA ||--o{ ALBUM : distribuye
+    DISQUERA ||--o{ ARTISTA : vincula
+    ARTISTA ||--o{ SEGUIR_ARTISTA : seguido
     ALBUM ||--o{ CANCION : contiene
     CANCION ||--o{ CANCION_ARTISTA : tiene
     CANCION ||--o{ CANCION_GENERO : clasifica
@@ -196,6 +229,11 @@ erDiagram
   `SUSCRIPCION`) usan claves naturales o compuestas, no un `id` artificial.
 - `REPRODUCCION` tiene dos relaciones con `CANCION`: la canción reproducida y
   la canción previa (`id_cancion_previa`), necesarias para RF-6/RF-7.
+- `AUDITORIA_CALIFICACION` no tiene relaciones en el diagrama a propósito: en
+  la migración 09 no lleva FK para sobrevivir al borrado de la calificación
+  auditada.
+- `jamendo_id` es `UNIQUE` en `ARTISTA`, `ALBUM` y `CANCION`: es la clave de
+  sincronización con Jamendo (upsert); las PK locales no cambian.
 
 ---
 
@@ -223,6 +261,8 @@ erDiagram
 | 18 | `favorito_album` | Álbumes favoritos | `(id_oyente, id_album)` |
 | 19 | `favorito_artista` | Artistas seguidos | `(id_oyente, id_artista)` |
 | 20 | `reproduccion` | Historial de escucha con origen y canción previa | `(id_oyente, id_cancion, fecha_hora_reproduccion)` |
+| 21 | `seguir_artista` | Seguidores de un artista (oyente sigue a artista) | `(id_oyente, id_artista)` |
+| 22 | `auditoria_calificacion` | Auditoría de cambios de `puntaje` (sin FK a propósito) | `id_auditoria` |
 
 ---
 
@@ -293,6 +333,12 @@ Se modelaron tres tablas (`favorito_cancion`, `favorito_album`,
 
 El costo es tres tablas pequeñas; el beneficio es integridad y claridad.
 
+> **Nota (versión híbrida, migración 09):** el botón «Me gusta» de la web no
+> usa `favorito_cancion`: marca la canción en la playlist del sistema del
+> oyente (`playlist.es_favoritos = TRUE`, nombre «Me gusta», garantizada por
+> get-or-create en la aplicación). Las tres tablas `favorito_*` del modelo
+> base se conservan; conviven con ese mecanismo de la aplicación.
+
 ### 3.6. Canciones, artistas y géneros como M:N
 
 - `cancion_artista` resuelve RF-3 (colaboraciones) con `rol`
@@ -326,7 +372,37 @@ Algunas reglas involucran varias filas y no se pueden expresar con `CHECK`:
 
 Estas reglas se documentan y se prueban; en una siguiente iteración pueden
 implementarse con triggers o con procedimientos almacenados, según el motor y
-las políticas del equipo.
+las políticas del equipo. La excepción ya implementada es la auditoría de
+calificaciones: `trg_calificacion_auditoria_update` (BEFORE UPDATE) registra
+en `auditoria_calificacion` cada cambio de `puntaje`.
+
+### 3.9. Versión híbrida (migración 09): Jamendo, «Me gusta» y seguir artista
+
+La migración `sql/09_hybrid_jamendo.sql` agrega, sin cambiar las PK locales:
+
+- `jamendo_id` `BIGINT UNIQUE` en `artista`, `album` y `cancion` (en
+  `cancion` se complementa con `proveedor='JAMENDO'` e
+  `id_externo=CAST(jamendo_id AS CHAR)`). Es la clave de upsert del
+  sincronizador de Jamendo.
+- `artista.foto_url`, `cancion.portada_url` y `cancion.licencia_url`
+  (`VARCHAR(512)`), y `album.portada_url` ampliada a 512.
+- `artista.id_disquera` nullable: `NULL` para artistas independientes
+  sincronizados.
+- `calificacion.puntaje` `TINYINT NOT NULL CHECK 1..5` junto a `valor`
+  (la aplicación escribe ambas con el mismo valor) y la tabla
+  `auditoria_calificacion` con su trigger.
+- `seguir_artista` (PK `(id_oyente, id_artista)`, CASCADE a ambos lados).
+- `playlist.es_favoritos` para la playlist del sistema «Me gusta» y
+  `playlist_cancion.fecha_agregado` como `TIMESTAMP` con
+  `DEFAULT CURRENT_TIMESTAMP`.
+- Género principal de una canción: `genero`/`cancion_genero` ya existían en
+  el esquema base; el principal es el de menor `id_genero` registrado. La
+  migración asegura una fila por canción con el género por defecto
+  `Sin género` cuando falta.
+
+El diagrama refleja este esquema. El runtime solo Jamendo (482 canciones,
+136 álbumes, 50 artistas) se obtiene sincronizando y limpiando las filas
+locales en la base; el seed fresco sigue trayendo canciones locales.
 
 ---
 
@@ -356,6 +432,10 @@ las políticas del equipo.
 | F10-Q7 | Países con más artistas sobre umbral | `reproduccion`, `artista`, `cancion_genero` |
 | F10-Q8 | Artistas con audiencia en 10+ países y crecimiento | `reproduccion`, `oyente` |
 | F10-Q9 | Artista más escuchado en un país y % exterior | `reproduccion`, `oyente`, `artista` |
+| App web | «Me gusta» como playlist del sistema | `playlist.es_favoritos`, `playlist_cancion.fecha_agregado` |
+| App web | Seguir/dejar de seguir artistas | `seguir_artista` |
+| App web | Calificar 1–5 tras reproducción previa, con auditoría | `calificacion` (`puntaje`, `valor`), `auditoria_calificacion` |
+| Sync Jamendo | Upsert idempotente sin cambiar PK locales | `jamendo_id` UNIQUE en `artista`/`album`/`cancion`, `foto_url`, `portada_url`, `ruta_archivo_audio` |
 
 ---
 
@@ -389,10 +469,13 @@ las políticas del equipo.
 
 - `usuario` 1—0..1 `oyente`; 1—0..1 `artista`; 1—0..1 `disquera`.
 - `oyente` 1—N `playlist`, `suscripcion`, `calificacion`, `favorito_cancion`,
-  `favorito_album`, `favorito_artista`, `playlist_seguidor`, `reproduccion`.
+  `favorito_album`, `favorito_artista`, `playlist_seguidor`, `seguir_artista`,
+  `reproduccion`.
 - `artista` 1—N `album`, `contrato_derechos`, `cancion_artista`,
-  `favorito_artista`.
-- `disquera` 1—N `contrato_derechos`, `album`.
+  `favorito_artista`, `seguir_artista`.
+- `disquera` 1—N `contrato_derechos`, `album`, `artista` (`artista.id_disquera`
+  nullable).
+- `auditoria_calificacion` no referencia a ninguna tabla (sin FK a propósito).
 - `album` 1—N `cancion`, `favorito_album`.
 - `cancion` 1—N `cancion_artista`, `cancion_genero`, `playlist_cancion`,
   `calificacion`, `favorito_cancion`, `reproduccion` (reproducida y previa).

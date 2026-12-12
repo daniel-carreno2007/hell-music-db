@@ -7,6 +7,30 @@
   }
 
   var botones = document.querySelectorAll(".boton-reproducir-detalle");
+  var playerTitulo = document.getElementById("player-titulo");
+  var playerArtista = document.getElementById("player-artista");
+
+  function actualizarBarraReproductor(boton) {
+    var titulo = boton.getAttribute("data-titulo-cancion");
+    var artista = boton.getAttribute("data-artista-nombre");
+    var idArtista = boton.getAttribute("data-id-artista");
+    if (playerTitulo && titulo) {
+      playerTitulo.textContent = titulo;
+    }
+    if (playerArtista && artista) {
+      playerArtista.replaceChildren();
+      if (idArtista) {
+        var enlace = document.createElement("a");
+        enlace.href = "/artista/" + idArtista;
+        enlace.className = "enlace-artista enlace-player";
+        enlace.textContent = artista;
+        enlace.setAttribute("aria-label", "Ver artista " + artista);
+        playerArtista.appendChild(enlace);
+      } else {
+        playerArtista.textContent = artista;
+      }
+    }
+  }
 
   botones.forEach(function (boton) {
     boton.addEventListener("click", function (evento) {
@@ -25,7 +49,9 @@
         return;
       }
 
-      var segundosEscuchados = Math.max(0, Math.min(0, duracion));
+      // Inicio de reproduccion: hasta 3 s (nunca 0) para que la escucha
+      // cuente como reproduccion previa habilitante de la calificacion.
+      var segundosEscuchados = duracion > 0 ? Math.min(3, duracion) : 0;
 
       fetch("/api/reproduccion", {
         method: "POST",
@@ -47,6 +73,7 @@
           return respuesta.json();
         })
         .then(function () {
+          actualizarBarraReproductor(boton);
           audio.src = rutaAudio;
           audio.currentTime = 0;
           var intento = audio.play();

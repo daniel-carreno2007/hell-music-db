@@ -14,6 +14,7 @@
   var navBuscar = document.getElementById("nav-buscar");
   var estadoInicio = document.getElementById("estado-inicio");
   var estadoBusqueda = document.getElementById("estado-busqueda");
+  var chipsGeneros = document.getElementById("chips-generos");
   var gridTop = document.getElementById("grid-top");
   var gridAlbumes = document.getElementById("grid-albumes");
   var gridArtistas = document.getElementById("grid-artistas");
@@ -60,7 +61,8 @@
     top_canciones: [],
     albumes: [],
     artistas: [],
-    recientes: []
+    recientes: [],
+    generos: []
   };
 
   var temporizadorBusqueda = null;
@@ -89,7 +91,7 @@
     return "gradiente-" + (numero % 8);
   }
 
-  function crearPortada(identificador, texto, clases) {
+  function crearPortada(identificador, texto, clases, urlImagen) {
     var portada = document.createElement("div");
     portada.className = "portada " + claseGradiente(identificador) + (clases ? " " + clases : "");
     portada.setAttribute("aria-hidden", "true");
@@ -100,7 +102,69 @@
     inicial.textContent = limpio.charAt(0).toUpperCase() || "?";
     portada.appendChild(inicial);
 
+    if (urlImagen) {
+      var imagen = document.createElement("img");
+      imagen.className = "portada-imagen";
+      imagen.src = urlImagen;
+      imagen.alt = "";
+      imagen.loading = "lazy";
+      imagen.addEventListener("error", function () {
+        imagen.remove();
+      });
+      portada.appendChild(imagen);
+    }
+
     return portada;
+  }
+
+  function crearEnlace(href, texto, clase, etiquetaAria) {
+    var enlace = document.createElement("a");
+    enlace.href = href;
+    enlace.className = clase || "";
+    enlace.textContent = texto;
+    if (etiquetaAria) {
+      enlace.setAttribute("aria-label", etiquetaAria);
+    }
+    return enlace;
+  }
+
+  // Envuelve una portada en un enlace real sin meter botones dentro del <a>:
+  // el boton de play queda como hermano en una envoltura .tarjeta-portada.
+  function envolverPortadaEnlace(portada, href, etiquetaAria) {
+    if (!href) {
+      return portada;
+    }
+    var enlace = document.createElement("a");
+    enlace.href = href;
+    enlace.className = "portada-enlace";
+    if (etiquetaAria) {
+      enlace.setAttribute("aria-label", etiquetaAria);
+    }
+    enlace.appendChild(portada);
+    return enlace;
+  }
+
+  function hrefAlbum(cancion) {
+    return cancion && cancion.id_album ? "/album/" + cancion.id_album : null;
+  }
+
+  function hrefArtista(cancion) {
+    return cancion && cancion.id_artista
+      ? "/artista/" + cancion.id_artista
+      : null;
+  }
+
+  function crearBotonFavorito(cancion) {
+    var activa = Boolean(cancion.es_favorita || cancion.es_favorito);
+    var boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "boton-favorito" + (activa ? " activo" : "");
+    boton.setAttribute("data-favorito", "");
+    boton.setAttribute("data-id-cancion", String(cancion.id_cancion));
+    boton.setAttribute("aria-pressed", String(activa));
+    boton.setAttribute("aria-label", "Me gusta " + cancion.titulo_cancion);
+    boton.textContent = "♥";
+    return boton;
   }
 
   function crearMensaje(texto) {
@@ -148,6 +212,7 @@
     boton.setAttribute("aria-label", "Reproducir " + cancion.titulo_cancion);
     boton.appendChild(crearIcono("play"));
     boton.addEventListener("click", function (evento) {
+      evento.preventDefault();
       evento.stopPropagation();
       reproducir(cancion, cola, indice, origen);
     });
@@ -159,11 +224,25 @@
     tarjeta.className = "tarjeta-media";
     tarjeta.dataset.idCancion = String(cancion.id_cancion);
 
-    var portada = crearPortada(cancion.id_cancion, cancion.titulo_cancion, "portada-tarjeta");
-    portada.appendChild(crearBotonPlay(cancion, cola, indice, origen, "boton-play-tarjeta"));
+    var hrefAlbumCancion = hrefAlbum(cancion);
+    var portada = crearPortada(cancion.id_cancion, cancion.titulo_cancion, "portada-tarjeta", cancion.portada_url);
+    var envolturaPortada = document.createElement("div");
+    envolturaPortada.className = "tarjeta-portada";
+    envolturaPortada.appendChild(
+      envolverPortadaEnlace(
+        portada,
+        hrefAlbumCancion,
+        hrefAlbumCancion ? "Ver álbum " + (cancion.titulo_album || cancion.titulo_cancion) : null
+      )
+    );
+    envolturaPortada.appendChild(
+      crearBotonPlay(cancion, cola, indice, origen, "boton-play-tarjeta")
+    );
 
     var titulo = document.createElement("h3");
     titulo.className = "tarjeta-titulo";
+    // Titulo de la cancion (sin ruta de detalle): texto plano. La portada
+    // enlaza al album y el artista, mas abajo, al artista.
     titulo.textContent = cancion.titulo_cancion;
     if (cancion.es_explicita) {
       var insignia = document.createElement("span");
@@ -175,9 +254,35 @@
 
     var artista = document.createElement("p");
     artista.className = "tarjeta-subtitulo";
-    artista.textContent = cancion.artista_principal || "Artista desconocido";
+    var hrefArtistaCancion = hrefArtista(cancion);
+    var nombreArtista = cancion.artista_principal || "Artista desconocido";
+    if (hrefArtistaCancion) {
+      artista.appendChild(
+        crearEnlace(hrefArtistaCancion, nombreArtista, "enlace-artista", "Ver artista " + nombreArtista)
+      );
+    } else {
+      artista.textContent = nombreArtista;
+    }
 
-    tarjeta.append(portada, titulo, artista);
+    var acciones = document.createElement("div");
+    acciones.className = "tarjeta-acciones";
+    acciones.appendChild(crearBotonFavorito(cancion));
+    if (cancion.genero_principal) {
+      var genero = document.createElement("span");
+      genero.className = "tarjeta-genero";
+      genero.textContent = cancion.genero_principal;
+      acciones.appendChild(genero);
+    }
+    if (cancion.puntaje_promedio !== null && cancion.puntaje_promedio !== undefined) {
+      var puntaje = document.createElement("span");
+      puntaje.className = "tarjeta-puntaje";
+      puntaje.textContent =
+        "★ " + Number(cancion.puntaje_promedio).toFixed(1) +
+        " (" + (cancion.total_calificaciones || 0) + ")";
+      acciones.appendChild(puntaje);
+    }
+
+    tarjeta.append(envolturaPortada, titulo, artista, acciones);
     return tarjeta;
   }
 
@@ -186,7 +291,8 @@
     fila.className = "fila-cancion";
     fila.dataset.idCancion = String(cancion.id_cancion);
 
-    var portada = crearPortada(cancion.id_cancion, cancion.titulo_cancion, "portada-mini");
+    var hrefAlbumCancion = hrefAlbum(cancion);
+    var portada = crearPortada(cancion.id_cancion, cancion.titulo_cancion, "portada-mini", cancion.portada_url);
 
     var info = document.createElement("div");
     info.className = "fila-info";
@@ -204,13 +310,52 @@
 
     var artista = document.createElement("p");
     artista.className = "fila-artista";
-    artista.textContent = cancion.artista_principal || "Artista desconocido";
+    var nombreArtista = cancion.artista_principal || "Artista desconocido";
+    var hrefArtistaCancion = hrefArtista(cancion);
+    if (hrefArtistaCancion) {
+      artista.appendChild(
+        crearEnlace(hrefArtistaCancion, nombreArtista, "enlace-artista", "Ver artista " + nombreArtista)
+      );
+    } else {
+      artista.appendChild(document.createTextNode(nombreArtista));
+    }
+    if (cancion.genero_principal) {
+      artista.appendChild(document.createTextNode(" · " + cancion.genero_principal));
+    }
 
-    info.append(titulo, artista);
+    var widget = document.createElement("div");
+    widget.className = "calificacion-widget";
+    widget.appendChild(crearBotonFavorito(cancion));
+    if (cancion.puntaje_promedio !== null && cancion.puntaje_promedio !== undefined) {
+      var puntaje = document.createElement("span");
+      puntaje.className = "fila-puntaje";
+      puntaje.textContent =
+        "★ " + Number(cancion.puntaje_promedio).toFixed(1) +
+        " (" + (cancion.total_calificaciones || 0) + ")";
+      widget.appendChild(puntaje);
+    }
+    var mensajeSocial = document.createElement("p");
+    mensajeSocial.className = "calificacion-mensaje";
+    mensajeSocial.setAttribute("data-calificacion-mensaje", "");
+    mensajeSocial.setAttribute("role", "status");
+    widget.appendChild(mensajeSocial);
+
+    info.append(titulo, artista, widget);
 
     var album = document.createElement("span");
     album.className = "fila-album";
-    album.textContent = cancion.titulo_album || "Sencillo";
+    if (hrefAlbumCancion) {
+      album.appendChild(
+        crearEnlace(
+          hrefAlbumCancion,
+          cancion.titulo_album || "Sencillo",
+          "enlace-album",
+          "Ver álbum " + (cancion.titulo_album || cancion.titulo_cancion)
+        )
+      );
+    } else {
+      album.textContent = cancion.titulo_album || "Sencillo";
+    }
 
     var duracion = document.createElement("span");
     duracion.className = "fila-duracion";
@@ -218,8 +363,37 @@
 
     var boton = crearBotonPlay(cancion, cola, indice, origen, "boton-fila");
 
-    fila.append(portada, info, album, duracion, boton);
+    var portadaNodo = envolverPortadaEnlace(
+      portada,
+      hrefAlbumCancion,
+      hrefAlbumCancion ? "Ver álbum " + (cancion.titulo_album || cancion.titulo_cancion) : null
+    );
+    fila.append(portadaNodo, info, album, duracion, boton);
     return fila;
+  }
+
+  function renderGeneros(generos) {
+    if (!chipsGeneros) {
+      return;
+    }
+    chipsGeneros.replaceChildren();
+
+    (generos || []).forEach(function (genero) {
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip-genero";
+      chip.textContent =
+        genero.nombre_genero + " (" + (genero.total_canciones || 0) + ")";
+      chip.setAttribute("data-genero-nombre", genero.nombre_genero);
+      chip.addEventListener("click", function () {
+        if (buscador) {
+          buscador.value = genero.nombre_genero;
+        }
+        mostrarVistaBuscar();
+        buscar(genero.nombre_genero);
+      });
+      chipsGeneros.appendChild(chip);
+    });
   }
 
   function renderTop(canciones) {
@@ -250,18 +424,41 @@
       var tarjeta = document.createElement("article");
       tarjeta.className = "tarjeta-media";
 
-      var portada = crearPortada(album.id_album, album.titulo_album, "portada-tarjeta");
+      var hrefAlbumActual = album.id_album ? "/album/" + album.id_album : null;
+      var portada = crearPortada(album.id_album, album.titulo_album, "portada-tarjeta", album.portada_url);
+      var envolturaPortada = document.createElement("div");
+      envolturaPortada.className = "tarjeta-portada";
+      envolturaPortada.appendChild(
+        envolverPortadaEnlace(
+          portada,
+          hrefAlbumActual,
+          hrefAlbumActual ? "Ver álbum " + album.titulo_album : null
+        )
+      );
 
       var titulo = document.createElement("h3");
       titulo.className = "tarjeta-titulo";
-      titulo.textContent = album.titulo_album;
+      if (hrefAlbumActual) {
+        titulo.appendChild(
+          crearEnlace(hrefAlbumActual, album.titulo_album, "enlace-tarjeta-titulo", "Ver álbum " + album.titulo_album)
+        );
+      } else {
+        titulo.textContent = album.titulo_album;
+      }
 
       var meta = document.createElement("p");
       meta.className = "tarjeta-subtitulo";
-      meta.textContent = (album.nombre_artistico || "Artista desconocido") +
-        " · " + (album.anio_lanzamiento || "s/f");
+      var nombreArtista = album.nombre_artistico || "Artista desconocido";
+      if (album.id_artista) {
+        meta.appendChild(
+          crearEnlace("/artista/" + album.id_artista, nombreArtista, "enlace-artista", "Ver artista " + nombreArtista)
+        );
+      } else {
+        meta.appendChild(document.createTextNode(nombreArtista));
+      }
+      meta.appendChild(document.createTextNode(" · " + (album.anio_lanzamiento || "s/f")));
 
-      tarjeta.append(portada, titulo, meta);
+      tarjeta.append(envolturaPortada, titulo, meta);
       fragmento.appendChild(tarjeta);
     });
     gridAlbumes.appendChild(fragmento);
@@ -280,15 +477,34 @@
       var tarjeta = document.createElement("article");
       tarjeta.className = "tarjeta-media tarjeta-artista";
 
+      var hrefArtistaActual = artista.id_usuario
+        ? "/artista/" + artista.id_usuario
+        : null;
       var portada = crearPortada(
         artista.id_usuario,
         artista.nombre_artistico,
-        "portada-tarjeta portada-circular"
+        "portada-tarjeta portada-circular",
+        artista.foto_url
+      );
+      var envolturaPortada = document.createElement("div");
+      envolturaPortada.className = "tarjeta-portada";
+      envolturaPortada.appendChild(
+        envolverPortadaEnlace(
+          portada,
+          hrefArtistaActual,
+          hrefArtistaActual ? "Ver artista " + artista.nombre_artistico : null
+        )
       );
 
       var titulo = document.createElement("h3");
       titulo.className = "tarjeta-titulo";
-      titulo.textContent = artista.nombre_artistico;
+      if (hrefArtistaActual) {
+        titulo.appendChild(
+          crearEnlace(hrefArtistaActual, artista.nombre_artistico, "enlace-tarjeta-titulo", "Ver artista " + artista.nombre_artistico)
+        );
+      } else {
+        titulo.textContent = artista.nombre_artistico;
+      }
 
       var meta = document.createElement("p");
       meta.className = "tarjeta-subtitulo";
@@ -297,7 +513,7 @@
         meta.textContent += " · " + artista.pais_origen;
       }
 
-      tarjeta.append(portada, titulo, meta);
+      tarjeta.append(envolturaPortada, titulo, meta);
       fragmento.appendChild(tarjeta);
     });
     gridArtistas.appendChild(fragmento);
@@ -337,7 +553,13 @@
       : canciones.length + " resultados";
 
     var principal = canciones[0];
-    var portada = crearPortada(principal.id_cancion, principal.titulo_cancion, "portada-resultado");
+    var hrefAlbumPrincipal = hrefAlbum(principal);
+    var portada = crearPortada(principal.id_cancion, principal.titulo_cancion, "portada-resultado", principal.portada_url);
+    var portadaNodo = envolverPortadaEnlace(
+      portada,
+      hrefAlbumPrincipal,
+      hrefAlbumPrincipal ? "Ver álbum " + (principal.titulo_album || principal.titulo_cancion) : null
+    );
 
     var info = document.createElement("div");
     info.className = "resultado-info";
@@ -352,9 +574,32 @@
 
     var meta = document.createElement("p");
     meta.className = "resultado-meta";
-    meta.textContent = (principal.artista_principal || "Artista desconocido") +
-      " · " + (principal.titulo_album || "Sencillo") +
-      " · " + (principal.anio_lanzamiento || "s/f");
+    var nombreArtistaPrincipal = principal.artista_principal || "Artista desconocido";
+    var hrefArtistaPrincipal = hrefArtista(principal);
+    if (hrefArtistaPrincipal) {
+      meta.appendChild(
+        crearEnlace(hrefArtistaPrincipal, nombreArtistaPrincipal, "enlace-artista", "Ver artista " + nombreArtistaPrincipal)
+      );
+    } else {
+      meta.appendChild(document.createTextNode(nombreArtistaPrincipal));
+    }
+    meta.appendChild(document.createTextNode(" · "));
+    if (hrefAlbumPrincipal) {
+      meta.appendChild(
+        crearEnlace(
+          hrefAlbumPrincipal,
+          principal.titulo_album || "Sencillo",
+          "enlace-album",
+          "Ver álbum " + (principal.titulo_album || principal.titulo_cancion)
+        )
+      );
+    } else {
+      meta.appendChild(document.createTextNode(principal.titulo_album || "Sencillo"));
+    }
+    meta.appendChild(document.createTextNode(" · " + (principal.anio_lanzamiento || "s/f")));
+    if (principal.genero_principal) {
+      meta.appendChild(document.createTextNode(" · " + principal.genero_principal));
+    }
 
     var boton = document.createElement("button");
     boton.type = "button";
@@ -369,7 +614,7 @@
     });
 
     info.append(etiqueta, titulo, meta, boton);
-    resultadoPrincipal.append(portada, info);
+    resultadoPrincipal.append(portadaNodo, info);
     resultadoPrincipal.hidden = false;
 
     var fragmento = document.createDocumentFragment();
@@ -481,7 +726,20 @@
     }
 
     playerTitulo.textContent = estado.cancion.titulo_cancion;
-    playerArtista.textContent = estado.cancion.artista_principal || "Artista desconocido";
+    var nombreArtistaPlayer = estado.cancion.artista_principal || "Artista desconocido";
+    playerArtista.replaceChildren();
+    if (estado.cancion.id_artista) {
+      playerArtista.appendChild(
+        crearEnlace(
+          "/artista/" + estado.cancion.id_artista,
+          nombreArtistaPlayer,
+          "enlace-artista enlace-player",
+          "Ver artista " + nombreArtistaPlayer
+        )
+      );
+    } else {
+      playerArtista.textContent = nombreArtistaPlayer;
+    }
     playerInicial.textContent = String(estado.cancion.titulo_cancion || "?")
       .trim()
       .charAt(0)
@@ -756,9 +1014,11 @@
         top_canciones: Array.isArray(datos.top_canciones) ? datos.top_canciones : [],
         albumes: Array.isArray(datos.albumes) ? datos.albumes : [],
         artistas: Array.isArray(datos.artistas) ? datos.artistas : [],
-        recientes: Array.isArray(datos.recientes) ? datos.recientes : []
+        recientes: Array.isArray(datos.recientes) ? datos.recientes : [],
+        generos: Array.isArray(datos.generos) ? datos.generos : []
       };
 
+      renderGeneros(contenidoInicio.generos);
       renderTop(contenidoInicio.top_canciones);
       renderAlbumes(contenidoInicio.albumes);
       renderArtistas(contenidoInicio.artistas);
