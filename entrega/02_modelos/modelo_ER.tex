@@ -1,0 +1,29 @@
+% Hell Music - Diagrama E-R/EER (15 tablas finales de 03_sql/01_ddl.sql)
+% Compilar: tectonic modelo_ER.tex   (o pdflatex modelo_ER.tex)
+\documentclass[11pt,a4paper,landscape]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage[left=1.4cm,right=1.4cm,top=1.4cm,bottom=1.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{array}
+\begin{document}
+\begin{center}
+{\Large\bfseries Hell Music --- Diagrama Entidad-Relaci\'on (modelo final, 15 tablas)}\\[2pt]
+{\small Bases de Datos (2016353) \textperiodcentered{} Grupo 1 \textperiodcentered{} Universidad Nacional de Colombia, sede Bogot\'a \textperiodcentered{} 15 de diciembre de 2026}\\[2pt]
+{\footnotesize Esquema que implementan los scripts de \texttt{03\_sql/01\_ddl.sql} a \texttt{05\_programaci\'on.sql}. PK = clave primaria, FK = clave for\'anea, UK = clave \'unica. La l\'inea discontinua indica relaci\'on por disparador, sin FK.}
+\end{center}
+
+\begin{center}
+\resizebox{!}{0.58\textheight}{\input{er_diagram.tex}}
+\end{center}
+
+{\footnotesize
+\textbf{Lectura del diagrama.} USUARIO se especializa en OYENTE, ARTISTA y DISQUERA; la especializaci\'on se prueba por la existencia de la fila en la subtabla (PK/FK \texttt{id\_usuario\_oyente}, \texttt{id\_usuario\_artista}, \texttt{id\_usuario\_disquera}). ARTISTA pertenece como m\'aximo a una DISQUERA (\texttt{id\_usuario\_disquera} nulo = independiente). ALBUM pertenece exactamente a un ARTISTA; CANCION pertenece como m\'aximo a un ALBUM (sencillos sueltos), tiene al menos un autor v\'ia CANCION\_ARTISTA (sin rol: principal = menor id) y exactamente un g\'enero por FK directa obligatoria. PLAYLIST pertenece exactamente a un OYENTE por \texttt{nombre\_usuario}; los favoritos son la tabla propia FAVORITO. HISTORIAL\_REPRODUCCION es la entidad hist\'orica identificada por (\texttt{nombre\_usuario}, canci\'on, instante). CALIFICACION es M:N con atributo propio \texttt{calificacion}; AUDITORIA\_CALIFICACION no lleva FK para sobrevivir al borrado de la nota. No existen PLAN, SUSCRIPCION, CONTRATO\_DERECHOS, PLAYLIST\_SEGUIDOR ni FAVORITO\_* en el paquete final.
+}
+
+\vspace{4pt}
+{\footnotesize\textbf{Excepciones aprobadas frente al modelo literal:} PK locales enteras con \texttt{jamendo\_id} UNIQUE como clave de sincronizaci\'on (no el id externo como PK); duraciones y escuchas en segundos enteros (no minutos decimales); \texttt{contrasena\_hash} (nunca texto plano); duraci\'on de \'album calculada por SUMA al consultar (sin columna ni disparadores). El resto sigue la estructura literal: referencias del oyente por \texttt{nombre\_usuario}, g\'enero directo en CANCION, FAVORITO e HISTORIAL\_REPRODUCCION como tablas propias.}
+\end{document}

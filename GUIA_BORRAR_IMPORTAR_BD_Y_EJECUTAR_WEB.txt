@@ -1,0 +1,285 @@
+HELL MUSIC — GUIA RAPIDA
+Borrar e importar la BD desde cero y ejecutar la web en Python
+================================================================
+
+IMPORTANTE
+----------
+Esta guia usa el paquete FINAL de entrega:
+
+  BD final:      entrega\03_sql\*.sql
+  Web final:     entrega\05_frontend\
+
+No mezcles la BD final de entrega\03_sql con la carpeta web\ antigua:
+la web antigua espera el esquema anterior. Para la sustentacion se usa
+la BD creada por entrega\03_sql y la app de entrega\05_frontend.
+
+*** NO CONFUNDIR WORKBENCH CON POWERSHELL / CMD ***
+- En una pestana SQL de MySQL Workbench SOLO escribes SQL:
+  DROP DATABASE..., CREATE..., SELECT..., USE hell_music;, etc.
+- NUNCA pegues en Workbench comandos de Windows que empiecen con
+  & "C:\Program Files\MySQL\...\mysql.exe" ni comandos Get-Content.
+  Si lo haces, MySQL responde Error 1064 (error de sintaxis SQL).
+- Esos comandos con & y Get-Content van UNICAMENTE en una ventana de
+  Windows PowerShell (o en la terminal de VS Code).
+- Todo lo de Python (cd, Copy-Item, pip, python app.py) tambien va en
+  PowerShell/CMD, nunca dentro de Workbench.
+
+En tu Workbench actual, la conexion de ensayo es:
+
+  root@localhost:3307
+  Servidor: MySQL Community Server 8.0.46
+  Base actual: hell_music
+
+Si en la sustentacion usas el servidor normal 3306, cambia 3307 por 3306
+en los comandos y en el archivo .env del frontend.
+
+Si te sale el error 1046 "No database selected", haz doble clic sobre el
+esquema hell_music en el panel izquierdo de Workbench para marcarlo como
+esquema por defecto, o ejecuta primero: USE hell_music;
+Ademas, hell_music es una BASE, no una tabla: no escribas
+SELECT * FROM hell_music; para consultar una tabla escribe, por ejemplo:
+SELECT * FROM album LIMIT 10;
+
+
+================================================================
+PARTE 1 — BORRAR LA BD ACTUAL
+================================================================
+
+OPCION A: desde MySQL Workbench (manual, recomendado para la sustentacion)
+-------------------------------------------------------------------------
+1. Conectate al servidor donde esta la BD que quieres recrear.
+   - Ensayo en tu maquina: conexion Hell Music (3307).
+   - Sustentacion: servidor limpio, normalmente localhost:3306.
+2. Abre una pestana SQL nueva.
+3. Ejecuta esta consulta:
+
+     DROP DATABASE IF EXISTS hell_music;
+
+4. Refresca el panel de SCHEMAS. La base hell_music debe desaparecer.
+   No borres el servidor ni la conexion: solo se borra la base de datos.
+
+OPCION B: desde PowerShell / CMD (terminal de Windows — NO es Workbench)
+-------------------------------------------------------------------------
+Abre Windows PowerShell (o la terminal de VS Code) y pega SOLO la linea
+del comando, sin texto de error delante. La linea debe EMPEZAR exactamente
+con & "C:\...\mysql.exe" (en PowerShell, & al inicio es el operador para
+ejecutar un programa). Si hay cualquier palabra antes del &, PowerShell
+responde AmpersandNotAllowed. Forma recomendada, en dos lineas separadas:
+
+  $mysql = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
+  & $mysql -h 127.0.0.1 -P 3307 -u root -e "DROP DATABASE IF EXISTS hell_music;"
+
+Si tu MySQL esta en el puerto 3306, cambia -P 3307 por -P 3306.
+Si tu root tiene clave, agrega -p y escribela cuando la pida.
+
+
+================================================================
+PARTE 2 — IMPORTAR / CREAR LA BD DESDE CERO
+================================================================
+
+Los scripts finales estan en:
+
+  entrega\03_sql\
+
+Deben ejecutarse completos y en este orden:
+
+  1) 01_ddl.sql
+  2) 02_dml_datos.sql
+  3) 03_consultas.sql
+  4) 04_vistas.sql
+  5) 05_programacion.sql
+
+No ejecutes todavia todo 06_pruebas.sql en bloque: contiene casos de
+rechazo que detienen el script. De 06 solo se ejecuta PR-00 para mostrar
+la evidencia.
+
+OPCION A: desde MySQL Workbench (manual)
+----------------------------------------
+1. Conectate al mismo servidor limpio.
+2. Para cada script, en orden:
+   - Menu File > Open SQL Script... (o Ctrl+O).
+   - Abre el archivo desde entrega\03_sql\.
+   - Ejecuta el script completo con el icono del rayo con hoja
+     (Execute SQL Script) o con Ctrl+Shift+Enter.
+   - Espera a que termine sin errores antes de abrir el siguiente.
+3. Cuando terminen 01 a 05, abre 06_pruebas.sql.
+4. Ubica el bloque PR-00 (inventario de objetos).
+5. Coloca el cursor dentro de esa consulta y ejecuta solo esa sentencia
+   con Ctrl+Enter.
+
+Resultado esperado de PR-00:
+
+  tablas = 15
+  vistas = 9
+  procedimientos = 2
+  funciones = 1
+  disparadores = 7
+
+OPCION B: desde PowerShell / CMD (terminal de Windows — NO es Workbench)
+-------------------------------------------------------------------------
+Primero borra la base (ya indicado en la Parte 1). Luego ejecuta los
+scripts en orden DESDE UNA TERMINAL de PowerShell. Nunca pegues estos
+comandos Get-Content dentro de una pestana SQL de Workbench.
+En PowerShell no uses "<" para redirigir archivos;
+usa este patron con Get-Content:
+
+  $mysql = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
+
+  Get-Content -Raw "entrega\03_sql\01_ddl.sql" | & $mysql -h 127.0.0.1 -P 3307 -u root
+  Get-Content -Raw "entrega\03_sql\02_dml_datos.sql" | & $mysql -h 127.0.0.1 -P 3307 -u root
+  Get-Content -Raw "entrega\03_sql\03_consultas.sql" | & $mysql -h 127.0.0.1 -P 3307 -u root
+  Get-Content -Raw "entrega\03_sql\04_vistas.sql" | & $mysql -h 127.0.0.1 -P 3307 -u root
+  Get-Content -Raw "entrega\03_sql\05_programacion.sql" | & $mysql -h 127.0.0.1 -P 3307 -u root
+
+Si tu servidor es el 3306, cambia -P 3307 por -P 3306 en cada comando.
+Si root tiene clave, agrega -p en cada comando.
+
+OPCIONAL — respaldo antes de borrar (recomendado al ensayar):
+  & "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" -h 127.0.0.1 -P 3307 -u root --single-transaction hell_music > backup_hell_music.sql
+
+
+================================================================
+PARTE 3 — EJECUTAR LA WEB EN PYTHON
+================================================================
+
+La aplicacion final SI es Python (Flask). Se ejecuta desde:
+
+  entrega\05_frontend\
+
+Paso a paso en PowerShell / CMD (terminal de Windows — NO es Workbench):
+
+1. Entra a la carpeta del frontend:
+
+     cd "C:\Users\Daniel C\OneDrive\Documentos\Unal\2026-II\Bases de Datos\Proyecto\entrega\05_frontend"
+
+2. Crea el archivo .env desde el ejemplo (solo la primera vez):
+
+     Copy-Item .env.example .env
+     notepad .env
+
+   Ajusta estos valores segun el servidor donde importaste la BD:
+
+     FLASK_SECRET_KEY=cambiela-por-una-clave-propia
+     FLASK_PORT=5000
+     DB_HOST=127.0.0.1
+     DB_PORT=3307
+     DB_USER=root
+     DB_PASSWORD=
+     DB_NAME=hell_music
+     JAMENDO_CLIENT_ID=
+
+   Notas:
+   - Si importaste en el puerto 3307 de ensayo, deja DB_PORT=3307.
+   - Si importaste en el servidor de sustentacion puerto 3306, pon DB_PORT=3306.
+   - JAMENDO_CLIENT_ID puede quedar vacio para usar la web: el catalogo
+     ya viene sembrado en 02_dml_datos.sql. Solo se necesita si vas a
+     re-sincronizar con tools\sincronizar_jamendo.py.
+   - Nunca subas el .env real a GitHub.
+
+3. Crea el entorno virtual solo la primera vez:
+
+     python -m venv .venv
+
+   Si PowerShell te bloquea la activacion, ejecuta primero:
+
+     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+4. Instala dependencias solo la primera vez o cuando cambie requirements.txt:
+
+     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+   Tambien puedes activar el entorno y usar comandos cortos:
+
+     .\.venv\Scripts\Activate.ps1
+     pip install -r requirements.txt
+
+5. Arranca la aplicacion:
+
+     .\.venv\Scripts\python.exe app.py
+
+   Si activaste el entorno, tambien sirve:
+
+     python app.py
+
+6. Abre el navegador en:
+
+     http://127.0.0.1:5000/login
+
+7. Entra con una cuenta de demostracion:
+
+     Oyente:      oyente@hellmusic.demo / oyente123
+     Administrador: admin@hellmusic.demo / admin123
+
+8. Para detener la aplicacion, vuelve a la terminal y presiona Ctrl+C.
+
+PRUEBA RAPIDA OPCIONAL (con la BD ya importada y .env configurado):
+
+     .\.venv\Scripts\python.exe tests\smoke_test.py
+
+Debe imprimir OK al final.
+
+QUE DEMOSTRAR EN LA WEB DURANTE LA SUSTENTACION
+------------------------------------------------
+- Inicio con portadas Jamendo.
+- Busqueda por titulo, artista, album o genero.
+- Abrir un album y un artista desde portada/titulo.
+- Reproducir una cancion.
+- Marcar favorito (corazon).
+- Calificar: primero reproducir la cancion; si intentas calificar sin
+  haberla reproducido, la API debe mostrar la regla violada sin cerrar.
+- Seguir un artista.
+- Boton "Recomendacion para ti" (invoca fn_recomendar_cancion).
+
+
+================================================================
+PARTE 4 — CHEQUEO RAPIDO ANTES DE SUSTENTAR (5 minutos)
+================================================================
+
+[ ] Servidor MySQL limpio y Workbench abierto.
+[ ] DROP DATABASE IF EXISTS hell_music;
+[ ] Ejecutar 01_ddl.sql completo.
+[ ] Ejecutar 02_dml_datos.sql completo.
+[ ] Ejecutar 03_consultas.sql completo (solo lectura, no debe fallar).
+[ ] Ejecutar 04_vistas.sql completo.
+[ ] Ejecutar 05_programacion.sql completo.
+[ ] Ejecutar solo PR-00 de 06_pruebas.sql: 15 / 9 / 2 / 1 / 7.
+[ ] En entrega\05_frontend: .env con DB_PORT correcto (3306 en el servidor
+    de sustentacion o 3307 en tu ensayo local).
+[ ] .venv creado e dependencias instaladas.
+[ ] python app.py corriendo y /login abriendo en el navegador.
+[ ] Login oyente OK; reproducir, favorito, calificar y recomendacion OK.
+[ ] Un caso de rechazo de 06 ejecutado a mano (uno por uno), mostrando el
+    error esperado sin tumbar la demo.
+
+PROBLEMAS FRECUENTES
+--------------------
+- Error 1046 "No database selected":
+  Marca hell_music como esquema por defecto (doble clic en el nombre en
+  SCHEMAS) o ejecuta USE hell_music; antes de la consulta.
+
+- Error 1064 en Workbench al pegar un comando de PowerShell:
+  Pegaste una linea & "C:\...\mysql.exe" dentro del editor SQL.
+  Borra esa linea. En Workbench solo va SQL, por ejemplo:
+    DROP DATABASE IF EXISTS hell_music;
+  El comando con & va unicamente en PowerShell/CMD.
+
+- Error AmpersandNotAllowed en PowerShell:
+  Pegaste texto del error antes del comando, o el & no quedo al inicio
+  de la linea. Borra la linea con Ctrl+C, pega SOLO el comando y que
+  empiece exactamente con & $mysql o & "C:\...\mysql.exe".
+
+- Error de conexion refused / no responde en 127.0.0.1:
+  El servidor MySQL o Flask no esta corriendo, o el puerto no coincide.
+  Revisa: netstat -ano | Select-String ":3307"  (o :3306 / :5000)
+
+- Puerto 5000 ocupado:
+  Cierra la otra ventana de Flask o cambia FLASK_PORT en .env.
+
+- Activate.ps1 bloqueado por politicas:
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+  y vuelve a intentar activar el entorno.
+
+- La web abre pero con datos viejos:
+  Estas apuntando a otra BD/puerto o a la carpeta web\ antigua.
+  Para la entrega usa entrega\05_frontend con la BD creada por
+  entrega\03_sql.

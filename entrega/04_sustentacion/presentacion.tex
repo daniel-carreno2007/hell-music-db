@@ -1,0 +1,111 @@
+% Hell Music - Presentacion de sustentacion (guia 6: max. 8 diapositivas + portada)
+% Compilar: tectonic presentacion.tex   (o pdflatex presentacion.tex)
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usetheme{default}
+\useinnertheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\title{Hell Music}
+\subtitle{Proyecto Final --- Bases de Datos (2016353)}
+\author{Grupo 1 \\ Santiago Casta\~neda Acosta \textperiodcentered{} Vanessa Cubillos Cardozo \textperiodcentered{} Daniel Esteban Carre\~no Lopez \\ Hanna Mikael Mesa Cuervo \textperiodcentered{} Elian Steven Bejarano Gonzalez \textperiodcentered{} Estefany Lorena Velazquez Salgado}
+\date{15 de diciembre de 2026 \textperiodcentered{} Prof. Cristhian Fernando Lara Espejo}
+\begin{document}
+
+\begin{frame}[plain]
+\titlepage
+\note{Portada. Dar la bienvenida y anunciar el orden: pitch 4 min (problema, actores, E-R y decisiones), demo en vivo 5 min (01--05 desde cero, PR-00, 2 consultas elegidas por el docente, 1 disparador cumple/viola, cierre con frontend) y preguntas 3 min. Total 12 min; la preparaci\'on cuenta dentro de los 12 min y el frontend bonificable agrega 2 min.}
+\end{frame}
+
+\begin{frame}{Problema y alcance}
+\begin{itemize}
+\item Plataforma musical tipo Spotify: cat\'alogo, playlists, favoritos, seguimiento, calificaci\'on y recomendaci\'on.
+\item Problema: datos aislados $\rightarrow$ redundancia (un artista con varios nombres), duraci\'on de \'album desincronizada y datos personales expuestos entre perfiles.
+\item Alcance: tres actores con especializaci\'on disjunta; cat\'alogo sincronizado desde Jamendo (482 canciones); consumo registrado con origen y canci\'on previa; reglas hechas cumplir por la propia base.
+\item Exclusiones: binarios de audio en la BD, planes/pagos, gesti\'on contractual, IA de recomendaci\'on.
+\end{itemize}
+\note{Pitch (min 0--1). Enfatizar que el audio vive por URL (ruta\_archivo\_audio) y que no hay planes ni contratos en el paquete final: es una decisi\'on de alcance, no un olvido.}
+\end{frame}
+
+\begin{frame}{Actores}
+\begin{itemize}
+\item \textbf{Oyente:} escucha, crea playlists, marca favoritos (playlist del sistema), sigue artistas y califica lo ya escuchado.
+\item \textbf{Artista:} publica \'albumes/canciones, independiente o vinculado; autor principal o featuring.
+\item \textbf{Disquera:} representa a 0..N artistas; aporta datos comerciales p\'ublicos.
+\item Especializaci\'on por subtabla: PK/FK a USUARIO (\texttt{id\_usuario\_oyente}, \texttt{id\_usuario\_artista}, \texttt{id\_usuario\_disquera}); el login de oyente exige la fila en OYENTE.
+\end{itemize}
+\note{Pitch (min 1--1,5). Ejemplo concreto: un oyente no puede publicar y un artista no puede ser oyente a la vez; la existencia en la subtabla (y el login de oyente) lo garantiza sin disparadores.}
+\end{frame}
+
+\begin{frame}{Modelo E-R (15 tablas finales)}
+\centering
+\resizebox{0.96\textwidth}{!}{\input{../02_modelos/er_diagram.tex}}
+\note{Pitch (min 1,5--2,5). Recorrer por columnas: identidad (USUARIO y subclases), cat\'alogo (ALBUM, CANCION con g\'enero directo obligatorio, autor\'ia, PLAYLIST) y consumo (contenido, HISTORIAL\_REPRODUCCION, CALIFICACION, FAVORITO, AUDITORIA sin FK y SEGUIR). El diagrama completo va en 02\_modelos/modelo\_ER.pdf.}
+\end{frame}
+
+\begin{frame}{Decisiones clave de dise\~no}
+\begin{itemize}
+\item \textbf{PK locales + \texttt{jamendo\_id} UNIQUE} (no el id externo como PK): el upsert de sincronizaci\'on no rompe FK ni cambia identidades; duraciones en segundos enteros.
+\item \textbf{G\'enero directo obligatorio} (FK NOT NULL en CANCION, 482/482 con g\'enero): una sola columna, sin tabla intermedia.
+\item \textbf{Favoritos = tabla propia} FAVORITO por \texttt{nombre\_usuario} (sin playlist del sistema); la duraci\'on del \'album se calcula con SUM, no se almacena.
+\end{itemize}
+\note{Pitch (min 2,5--3,5). Son las excepciones aprobadas frente al modelo literal (PK externa con jamendo\_id, minutos a segundos, duraci\'on calculada); el resto es literal (FK por nombre\_usuario, g\'enero directo, tabla FAVORITO). Cada una evita una anomal\'ia concreta; el documento las lista en la Secci\'on 4.}
+\end{frame}
+
+\begin{frame}{Normalizaci\'on}
+\begin{itemize}
+\item 1FN: valores at\'omicos; lo multivaluado va a tablas (\texttt{cancion\_artista}, \texttt{playlist\_cancion}, \texttt{favorito}, \texttt{seguir}).
+\item 2FN: en claves compuestas, los atributos dependen de la clave completa (p.\,ej.\ \texttt{calificacion} del par oyente--canci\'on).
+\item 3FN/FNBC: todo determinante es clave candidata (cierres verificados por esquema); sin dependencias transitivas.
+\item Controles deliberados: especializaci\'on por existencia en subtabla (PK/FK a USUARIO) y auditor\'ia sin FK para que el registro sobreviva al borrado.
+\end{itemize}
+\note{Pitch (min 3,5--4). Ejemplo de cierre: en usuario, {correo}$^+$ alcanza el esquema completo v\'ia id\_usuario; en historial\_reproduccion ning\'un subconjunto propio alcanza el triple. Tabla completa en el documento (Tabla 2).}
+\end{frame}
+
+\begin{frame}{Implementaci\'on en MySQL 8.0.46 y PR-00}
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+ & Tablas & Vistas & Proc. & Func. & Disparad. \\
+\midrule
+PR-00 & \textbf{15} & \textbf{9} & \textbf{2} & \textbf{1} & \textbf{7} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{6pt}
+\begin{itemize}
+\item Orden reproducible 01 $\rightarrow$ 05 (DDL, datos, consultas, vistas, programaci\'on) y luego 06 con PASS en lote y rechazos uno por uno.
+\item Conteos de la corrida limpia: 482 canciones Jamendo, 271 historiales, 55 calificaciones, 10 favoritos; 0 violaciones de reglas en los datos.
+\item Programaci\'on: 2 SP (alta de oyente y de canci\'on con autor), 1 funci\'on de recomendaci\'on y 7 disparadores (escucha previa, duraci\'on, \'ultimo autor, auditor\'ia).
+\end{itemize}
+\note{Transici\'on pitch--demo. Mostrar PR-00 aqu\'i y luego ejecutarlo en vivo en Workbench. L\'imite conocido de MySQL: ON DELETE CASCADE no activa disparadores; borrar una canci\'on elude la guarda del \'ultimo autor (documentado).}
+\end{frame}
+
+\begin{frame}{Mapa de la demostraci\'on en vivo}
+\begin{enumerate}
+\item Ejecutar 01--05 desde cero en un servidor sin la base (scripts del ZIP).
+\item Mostrar PR-00: \textbf{15 / 9 / 2 / 1 / 7}.
+\item Ejecutar dos consultas de \texttt{03\_consultas.sql} (las que indique el docente).
+\item Disparador de regla: un caso que cumple (INSERT v\'alido) y uno que viola (p.\,ej.\ calificar sin escucha $\rightarrow$ 1644 RN-08), con verificaci\'on sin escritura parcial.
+\item Cierre con frontend: recomendaci\'on (\texttt{fn\_recomendar\_cancion}) y registro (\texttt{sp\_registrar\_oyente}) con consultas parametrizadas.
+\end{enumerate}
+\note{Guion cronometrado (12 min): pitch 4 min (diapositivas 1--6), demo 5 min (pasos 1--4 de esta diapositiva), preguntas 3 min. Con bonificaci\'on: +2 min para el paso 5 (frontend). La preparaci\'on (abrir Workbench, verificar servidor sin la base) cuenta dentro de los 12 min: ensayarlo as\'i. Todo el equipo presente desde el inicio; cualquier integrante puede ser preguntado sobre cualquier parte.}
+\end{frame}
+
+\begin{frame}{Cierre y riesgos}
+\begin{itemize}
+\item Entrega reproducible: documento + E-R + scripts 01--06 + presentaci\'on + frontend (LEEME).
+\item Riesgos y mitigaciones: URL de audio Jamendo que expiran (re-sincronizar por \texttt{jamendo\_id}); pa\'is de origen Jamendo ``Desconocido'' (C6 parte del pa\'is del oyente); cascadas sin disparador (altas por SP).
+\item Lecci\'on: implementar y probar antes de ``cerrar'' el documento; cada adaptaci\'on qued\'o justificada y trazable (matriz RF/RN $\rightarrow$ objeto SQL $\rightarrow$ prueba).
+\end{itemize}
+\note{Cierre del pitch/demo. Invitar preguntas: cualquier integrante debe poder responder sobre modelo, normalizaci\'on, consultas C1--C10, programaci\'on (PR-01--PR-15) o frontend (parametrizaci\'on \%s, manejo de errores JSON).}
+\end{frame}
+
+\end{document}

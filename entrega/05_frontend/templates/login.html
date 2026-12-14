@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inicia sesión - Hell Music</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="login-cuerpo">
+  <main class="login-pagina">
+    <section class="login-hero" aria-labelledby="login-hero-titulo">
+      <div class="login-hero-cabecera">
+        <a class="marca-app" href="{{ url_for('login') }}">
+          <span class="marca-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" focusable="false">
+              <defs>
+                <linearGradient id="llama-login" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#ffb347"></stop>
+                  <stop offset="55%" stop-color="#ff4d4d"></stop>
+                  <stop offset="100%" stop-color="#c81d25"></stop>
+                </linearGradient>
+              </defs>
+              <path fill="url(#llama-login)" d="M12 2.2c.9 3.3-2.3 5.1-2.3 8.1 0 1.4.9 2.4 2.2 2.4 1.5 0 2.4-1.1 2.4-2.6 0-.8-.2-1.5-.6-2.2 2.2 1.3 3.8 3.7 3.8 6.4a7.5 7.5 0 0 1-15 0c0-4.4 4.1-7.5 9.5-12.1Z"></path>
+            </svg>
+          </span>
+          <span class="marca-texto">Hell Music</span>
+        </a>
+      </div>
+
+      <div class="login-hero-texto">
+        <p class="login-hero-etiqueta">Música sin límites</p>
+        <h1 class="login-hero-titulo" id="login-hero-titulo">Tu música. Tu infierno. Tu ritmo.</h1>
+        <p class="login-hero-descripcion">Entra a Hell Music y descubre las canciones más escuchadas, los álbumes y los artistas que están sonando.</p>
+      </div>
+
+      <div class="login-collage" aria-hidden="true">
+        <div class="login-collage-tarjeta gradiente-2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M9 18V5l10-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="16" cy="16" r="3"></circle>
+          </svg>
+          <span>Top canciones</span>
+        </div>
+        <div class="login-collage-tarjeta gradiente-5">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M9 18V5l10-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="16" cy="16" r="3"></circle>
+          </svg>
+          <span>Álbumes</span>
+        </div>
+        <div class="login-collage-tarjeta gradiente-6">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M9 18V5l10-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="16" cy="16" r="3"></circle>
+          </svg>
+          <span>Artistas</span>
+        </div>
+        <div class="login-collage-tarjeta gradiente-0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M9 18V5l10-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="16" cy="16" r="3"></circle>
+          </svg>
+          <span>Playlists</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="login-panel" aria-labelledby="login-titulo">
+      <div class="login-tarjeta">
+        <h2 class="login-titulo" id="login-titulo">Inicia sesión</h2>
+        <p class="login-subtitulo">Accede con tu cuenta para escuchar música y consultar tu actividad.</p>
+
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+          {% if mensajes %}
+          <div class="login-avisos" role="status">
+            {% for categoria, mensaje in mensajes %}
+              <p class="login-aviso login-aviso-{{ categoria }}">{{ mensaje }}</p>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endwith %}
+
+        <form method="post" action="{{ url_for('login') }}" class="login-formulario">
+          <div class="campo">
+            <label for="correo">Correo electrónico</label>
+            <input id="correo" name="correo" type="email" autocomplete="email" required placeholder="usuario@ejemplo.com">
+          </div>
+          <div class="campo">
+            <label for="contrasena">Contraseña</label>
+            <input id="contrasena" name="contrasena" type="password" autocomplete="current-password" required placeholder="Tu contraseña">
+          </div>
+          <button type="submit" class="boton-acento boton-entrar">Entrar</button>
+        </form>
+
+        <div class="login-demo">
+          <h3>Cuentas de demostración</h3>
+          <p>Rellena el formulario con un clic.</p>
+          <div class="login-demo-botones">
+            <button type="button" class="boton-demo" data-correo="oyente@hellmusic.demo" data-contrasena="oyente123">
+              <span class="boton-demo-rol">Oyente</span>
+              <span class="boton-demo-datos">oyente@hellmusic.demo</span>
+            </button>
+            <button type="button" class="boton-demo" data-correo="admin@hellmusic.demo" data-contrasena="admin123">
+              <span class="boton-demo-rol">Administrador</span>
+              <span class="boton-demo-datos">admin@hellmusic.demo</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var botones = document.querySelectorAll(".boton-demo");
+      var correo = document.getElementById("correo");
+      var contrasena = document.getElementById("contrasena");
+
+      botones.forEach(function (boton) {
+        boton.addEventListener("click", function () {
+          if (!correo || !contrasena) {
+            return;
+          }
+          correo.value = boton.getAttribute("data-correo") || "";
+          contrasena.value = boton.getAttribute("data-contrasena") || "";
+          contrasena.focus();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

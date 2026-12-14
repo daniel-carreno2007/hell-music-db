@@ -1,0 +1,102 @@
+{% extends "base_app.html" %}
+
+{% block title %}Favoritos - Hell Music{% endblock %}
+
+{% block content %}
+<section class="vista-detalle" aria-labelledby="detalle-titulo">
+  <header class="detalle-hero gradiente-0">
+    <div class="detalle-hero-portada portada gradiente-0" aria-hidden="true">
+      <span class="portada-inicial">&#9829;</span>
+    </div>
+    <div class="detalle-hero-texto">
+      <p class="detalle-eyebrow">Favoritos</p>
+      <h1 class="detalle-hero-titulo" id="detalle-titulo">Mis canciones favoritas</h1>
+      <p class="detalle-hero-meta">{{ canciones|length }} canciones marcadas con Me gusta</p>
+    </div>
+  </header>
+
+  {% if primera_cancion %}
+  <div class="detalle-acciones">
+    <button class="boton-reproducir-detalle boton-play-principal"
+            type="button"
+            data-id-cancion="{{ primera_cancion.id_cancion }}"
+            data-origen="BUSQUEDA"
+            data-ruta-audio="{{ primera_cancion.ruta_archivo_audio }}"
+            data-duracion-segundos="{{ primera_cancion.duracion_segundos }}"
+            data-titulo-cancion="{{ primera_cancion.titulo_cancion }}"
+            data-artista-nombre="{{ primera_cancion.artista_principal or 'Artista desconocido' }}"
+            data-id-artista="{{ primera_cancion.id_artista or '' }}"
+            aria-label="Reproducir favoritos"
+            {% if not primera_cancion.ruta_archivo_audio %}disabled{% endif %}>
+      &#9654;
+    </button>
+  </div>
+  {% endif %}
+
+  <p class="estado-vista" id="estado-favoritos" role="status"></p>
+
+  {% if canciones %}
+  <section class="detalle-lista" aria-labelledby="detalle-canciones">
+    <h2 id="detalle-canciones">Canciones ({{ canciones|length }})</h2>
+    <div class="detalle-tabla-cabecera" aria-hidden="true">
+      <span></span><span>T&iacute;tulo</span><span class="cabecera-album">&Aacute;lbum</span><span>Duraci&oacute;n</span><span></span>
+    </div>
+    <ul class="lista-canciones-app">
+      {% for cancion in canciones %}
+      <li class="fila-cancion" data-id-cancion="{{ cancion.id_cancion }}">
+        {% if cancion.id_album %}
+        <a class="portada-enlace" href="{{ url_for('detalle_album', id_album=cancion.id_album) }}" aria-label="Ver &aacute;lbum {{ cancion.titulo_album }}">
+          <span class="portada portada-mini {{ cancion.gradiente }}" aria-hidden="true">
+            <span class="portada-inicial">{{ cancion.titulo_cancion[:1]|upper }}</span>
+            {% if cancion.portada_url %}<img class="portada-imagen" src="{{ cancion.portada_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+          </span>
+        </a>
+        {% else %}
+        <div class="portada portada-mini {{ cancion.gradiente }}" aria-hidden="true">
+          <span class="portada-inicial">{{ cancion.titulo_cancion[:1]|upper }}</span>
+          {% if cancion.portada_url %}<img class="portada-imagen" src="{{ cancion.portada_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+        </div>
+        {% endif %}
+        <div class="fila-info">
+          <p class="fila-titulo">{{ cancion.titulo_cancion }}{% if cancion.es_explicita %} <span class="insignia-e">E</span>{% endif %}</p>
+          <p class="fila-artista">{% if cancion.id_artista %}<a class="enlace-artista" href="{{ url_for('detalle_artista', id_artista=cancion.id_artista) }}" aria-label="Ver artista {{ cancion.artista_principal }}">{{ cancion.artista_principal or "Artista desconocido" }}</a>{% else %}{{ cancion.artista_principal or "Artista desconocido" }}{% endif %}{% if cancion.genero_principal %} &middot; {{ cancion.genero_principal }}{% endif %}{% if cancion.puntaje_promedio is not none %} &middot; &#9733; {{ "%.1f"|format(cancion.puntaje_promedio) }} ({{ cancion.total_calificaciones }}){% endif %}</p>
+          <div class="calificacion-widget">
+            <button class="boton-favorito{% if cancion.es_favorito %} activo{% endif %}" type="button" data-favorito data-id-cancion="{{ cancion.id_cancion }}" aria-pressed="{{ 'true' if cancion.es_favorito else 'false' }}" aria-label="Me gusta {{ cancion.titulo_cancion }}">&#9829;</button>
+            <label><span class="visualmente-oculto">Tu calificacion para {{ cancion.titulo_cancion }}</span>
+              <select data-calificacion data-id-cancion="{{ cancion.id_cancion }}" aria-label="Calificar {{ cancion.titulo_cancion }}">
+                <option value="">Calificar</option>
+                {% for numero in [1, 2, 3, 4, 5] %}<option value="{{ numero }}"{% if cancion.mi_puntaje == numero %} selected{% endif %}>{{ numero }}</option>{% endfor %}
+              </select>
+            </label>
+            {% if not cancion.tiene_reproduccion %}<span class="calificacion-aviso" data-calificacion-aviso>Reproduce la canci&oacute;n para calificarla</span>{% endif %}
+            <p class="calificacion-mensaje" data-calificacion-mensaje role="status"></p>
+          </div>
+        </div>
+        <span class="fila-album">{% if cancion.id_album %}<a class="enlace-album" href="{{ url_for('detalle_album', id_album=cancion.id_album) }}" aria-label="Ver &aacute;lbum {{ cancion.titulo_album }}">{{ cancion.titulo_album or "Sencillo" }}</a>{% else %}{{ cancion.titulo_album or "Sencillo" }}{% endif %}</span>
+        <span class="fila-duracion">{{ cancion.duracion_formato }}</span>
+        <button class="boton-reproducir-detalle"
+                type="button"
+                data-id-cancion="{{ cancion.id_cancion }}"
+                data-origen="BUSQUEDA"
+                data-ruta-audio="{{ cancion.ruta_archivo_audio }}"
+                data-duracion-segundos="{{ cancion.duracion_segundos }}"
+                data-titulo-cancion="{{ cancion.titulo_cancion }}"
+                data-artista-nombre="{{ cancion.artista_principal or 'Artista desconocido' }}"
+                data-id-artista="{{ cancion.id_artista or '' }}"
+                aria-label="Reproducir {{ cancion.titulo_cancion }}"
+                {% if not cancion.ruta_archivo_audio %}disabled{% endif %}>
+          &#9654;
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <p class="estado-vista" id="estado-vacio">Sin canciones favoritas todav&iacute;a</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/detail.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,567 @@
+% Hell Music - Documento tecnico final (Guia Proyecto Final BD 2026-2)
+% Base textual: informe de los companeros (docs/INFORME_PROYECTO_FINAL.pdf), Secciones 1-4
+% restauradas en formato y redaccion literales. Compilar: tectonic main.tex
+\documentclass{style}
+\usepackage{tabularx}
+\usepackage{amssymb}
+\addbibresource{ref.bib}
+\hypersetup{pdftitle={Hell Music - Proyecto Final Bases de Datos}, pdfsubject={Universidad Nacional de Colombia}}
+\renewcommand{\tablename}{Tabla}
+\renewcommand{\figurename}{Figura}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{3pt}
+
+\begin{document}
+
+% ============================ PORTADA ============================
+\begin{titlepage}
+\begin{center}
+\includegraphics[width=0.45\textwidth]{logosimbolo-01 unal negro.jpg}\\[18pt]
+{\large UNIVERSIDAD NACIONAL DE COLOMBIA}\\[2pt]
+{\large Proyecto HELL MUSIC}\\[14pt]
+{\large Autores y Roles:}\\[16pt]
+\end{center}
+
+\begin{center}
+\small
+\begin{tabularx}{0.92\textwidth}{@{}l X r@{}}
+\textbf{Integrante} & \textbf{C\'odigo} & \textbf{Rol} \\
+\midrule
+Santiago Casta\~neda Acosta & 1013107469 & Dise\~nador L\'ogico \\
+Vanessa Cubillos Cardozo & 1019982856 & Modeladora Conceptual \\
+Daniel Esteban Carre\~no Lopez & 1029144627 & Analista de Requerimientos \\
+Hanna Mikael Mesa Cuervo & 1021396568 & Implementaci\'on SQL \\
+Elian Steven Bejarano Gonzalez & 1007355709 & Calidad y Documentaci\'on \\
+Estefany Lorena Velazquez Salgado & 1076200465 & Coordinadora \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\vspace{26pt}
+\begin{center}
+{\large Grupo 1}\\[8pt]
+{\large Asignatura: Bases de Datos}\\[8pt]
+{\large Profesor: Cristhian Fernando Lara Espejo}\\[8pt]
+{\large Sede Bogot\'a}\\[8pt]
+{\large Diciembre 12 2026}
+\end{center}
+\end{titlepage}
+
+% ============================ 1. PROBLEMA ============================
+\section{Descripci\'on del problema}
+
+\subsection{Contexto}
+Nuestro proyecto se basa en el desarrollo de un reproductor de m\'usica inspirado en plataformas como Spotify. Este tipo de servicios permite a los usuarios escuchar m\'usica de diferentes g\'eneros y artistas. Adem\'as, ofrece la posibilidad de crear y organizar listas de reproducci\'on personalizadas. El cat\'alogo se alimenta desde Jamendo y del registro administrado de obras; el oyente de la web no publica cat\'alogo, y los artistas registrados pueden ser independientes o estar asociados a una disquera. Una de sus caracter\'isticas es recomendar canciones seg\'un los gustos de cada persona bas\'andose en las canciones escuchadas. Tambi\'en se implementa un sistema de calificaci\'on de las canciones. De esta manera la plataforma ofrece una experiencia de uso personalizada e intuitiva.
+
+\subsection{Problema}
+En la gesti\'on de plataformas digitales de m\'usica, almacenar de forma aislada canciones, \'albumes, artistas, disqueras y g\'eneros provoca redundancia de datos y anomal\'ias de actualizaci\'on (por ejemplo, desincronizaci\'on de la duraci\'on total de un \'album al agregar o eliminar pistas, o inconsistencias al nombrar artistas y g\'eneros). Tambi\'en, sin una separaci\'on formal de cuentas y permisos se compromete la privacidad de los datos personales de registro entre oyentes, artistas y disqueras.
+
+\subsection{Objetivo}
+Desarrollar un sistema de reproducci\'on que facilite descubrir nueva m\'usica gratuita a trav\'es de conservar y reproducir el contenido sonoro de disqueras y artistas dirigido a todo tipo de usuarios.
+
+\subsection{Actores}
+\textbf{Oyente:} Usuario que reproduce contenido musical, registra su historial de escucha, crea y administra playlists, marca canciones favoritas, sigue artistas y califica pistas escuchadas, sin permisos para publicar cat\'alogo en Hell Music.
+
+\textbf{Artista:} Entidad del cat\'alogo musical, independiente o vinculado a una disquera, cuyas obras (autora de \'albumes y canciones) se registran en Hell Music; no opera la web publicando contenido.
+
+\textbf{Disquera:} Empresa productora que representa a uno o varios artistas, gestiona sus datos comerciales p\'ublicos y administra los derechos sobre su cat\'alogo musical.
+
+\subsection{Alcance y exclusiones}
+\textbf{Alcances:}
+\begin{itemize}
+\item Creaci\'on, registro y administraci\'on de perfiles diferenciados de oyentes, artistas (independientes o representados) y disqueras con sus respectivos permisos.
+\item Gesti\'on del cat\'alogo musical: \'albumes registrados, canciones sincronizadas desde la API de Jamendo, autor\'ia con colaboraciones, vinculaci\'on opcional artista--disquera y clasificaci\'on por g\'eneros musicales.
+\item Creaci\'on y edici\'on de listas de reproducci\'on (playlists) p\'ublicas o privadas por parte de los oyentes.
+\item Registro del historial de reproducciones, marcado de canciones favoritas, seguimiento de artistas y calificaci\'on condicionada a escucha previa.
+\item Generaci\'on din\'amica de recomendaciones musicales basadas en el g\'enero de la \'ultima reproducci\'on registrada por el oyente.
+\item Control de privacidad de datos sensibles mediante vistas en el SGBD, c\'alculo de la duraci\'on de \'albumes por suma de sus canciones y auditor\'ia de cambios en calificaciones.
+\end{itemize}
+
+\textbf{Exclusiones:}
+\begin{itemize}
+\item Transmisi\'on de audio en tiempo real mediante infraestructura propia de streaming de archivos de audio en la base de datos. La reproducci\'on usa la URL/preview de Jamendo registrada en el cat\'alogo.
+\item Registro y almacenamiento de pistas de audio no musicales (p\'odcasts, audiolibros u otras grabaciones).
+\item Pasarelas de pago de suscripciones o liquidaci\'on financiera de regal\'ias.
+\item Algoritmos de inteligencia artificial para la recomendaci\'on de contenido.
+\item Moderaci\'on automatizada de reclamos legales de derechos de autor (copyright) externos a la plataforma.
+\item Administraci\'on legal o financiera de contratos comerciales (cl\'ausulas, vigencias o porcentajes) entre disqueras y artistas.
+\end{itemize}
+
+% ============================ 2. RF/RN ============================
+\section{Requerimientos y reglas de negocio}
+
+\subsection{Requerimientos funcionales (RF)}
+\begin{itemize}
+\item \textbf{RF-01 (Gesti\'on de cuentas y privacidad):} Registrar y autenticar cuentas diferenciadas de oyentes, artistas y disqueras, restringiendo la consulta de datos privados de registro entre usuarios mediante vistas.
+\item \textbf{RF-02 (Sincronizaci\'on con Jamendo):} Consultar canciones en la API de Jamendo y almacenar localmente sus metadatos (t\'itulo y duraci\'on en segundos, \texttt{duracion\_segundos}), identificado en Jamendo por \texttt{jamendo\_id} UNIQUE asociado a la clave primaria local \texttt{id\_cancion}; Jamendo se usa en solo lectura.
+\item \textbf{RF-03 (Vinculaci\'on de artistas y disqueras):} Asociar las canciones y \'albumes consultados o registrados con su respectivo perfil de artista y, cuando corresponda, vincular cada artista con la disquera que lo representa.
+\item \textbf{RF-04 (Gesti\'on de playlists):} Permitir a los oyentes crear, modificar y eliminar listas de reproducci\'on (definiendo nombre y visibilidad p\'ublica o privada), as\'i como agregar o retirar canciones del cat\'alogo.
+\item \textbf{RF-05 (Calificaci\'on de canciones):} Permitir a los oyentes asignar y actualizar una puntuaci\'on num\'erica entre 1 y 5 \'unicamente a las canciones que hayan reproducido previamente en la plataforma.
+\item \textbf{RF-06 (Registro del historial de reproducci\'on):} Almacenar cada evento de reproducci\'on indicando el oyente, la canci\'on escuchada, la fecha y hora exacta y los segundos reproducidos (\texttt{segundos\_escuchados}).
+\item \textbf{RF-07 (Recomendaci\'on musical):} Sugerir din\'amicamente la siguiente canci\'on a un oyente buscando una pista perteneciente al mismo g\'enero que la \'ultima canci\'on registrada en su historial de reproducci\'on.
+\item \textbf{RF-08 (Gesti\'on de favoritos):} Permitir a los oyentes marcar y retirar canciones como favoritas.
+\item \textbf{RF-09 (Indicadores anal\'iticos y auditor\'ia):} Proporcionar vistas e indicadores agregados sobre el consumo de la plataforma (canciones m\'as escuchadas, desempe\~no por artista y por g\'enero) y conservar un registro de auditor\'ia ante cambios en datos cr\'iticos del negocio.
+\item \textbf{RF-10 (Seguimiento de artistas):} Permitir a los oyentes seguir y dejar de seguir a los artistas de su inter\'es.
+\end{itemize}
+
+\subsection{Reglas de negocio (RN)}
+\begin{itemize}
+\item \textbf{RN-01 (Unicidad de cuentas y especializaci\'on de usuarios):} Todo USUARIO se identifica de forma \'unica por \texttt{id\_usuario}, debe registrar un correo electr\'onico \'unico y obligatorio, y se especializa de forma disjunta y total en exactamente una subclase que hereda su clave primaria (\texttt{id\_usuario\_oyente}, \texttt{id\_usuario\_artista} o \texttt{id\_usuario\_disquera}). La especializaci\'on se prueba por la existencia de la fila en la subclase, cuya PK (\texttt{id\_usuario\_oyente}, \texttt{id\_usuario\_artista} o \texttt{id\_usuario\_disquera}) es FK a USUARIO; la totalidad se apoya en los procedimientos y la aplicaci\'on. Cada OYENTE tiene un \texttt{nombre\_usuario} \'unico, clave de referencia de sus interacciones; el USUARIO registra un \texttt{nombre} y un \texttt{correo} \'unico; cada ARTISTA tiene un \texttt{nombre\_artista} \'unico; y cada DISQUERA tiene un \texttt{nombre\_disquera} \'unico junto con sus datos comerciales p\'ublicos (\texttt{pais\_sede} y \texttt{correo\_contacto}), diferenciados de los datos de acceso heredados de USUARIO. Las interacciones del oyente se referencian por \texttt{nombre\_usuario}.
+\item \textbf{RN-02 (Representaci\'on por disqueras --- ARTISTA-PERTENECE-DISQUERA):} Toda DISQUERA se identifica por \texttt{id\_usuario\_disquera} y puede representar a cero, uno o varios artistas (1:N, participaci\'on parcial en DISQUERA).
+\item \textbf{RN-03 (Vinculaci\'on opcional del artista --- ARTISTA-PERTENECE-DISQUERA):} Cada ARTISTA pertenece como m\'aximo a una disquera (0:1, participaci\'on parcial en ARTISTA), permitiendo registrar tanto artistas representados como artistas independientes (\texttt{id\_usuario\_disquera} nulo).
+\item \textbf{RN-04 (Autor\'ia de obras --- CANCI\'ON-AUTOR-ARTISTA y \'ALBUM-PERTENECE-ARTISTA):} Toda canci\'on debe tener al menos un artista autor y un artista puede ser autor de cero o varias canciones (M:N, participaci\'on total en CANCI\'ON permitiendo colaboraciones). Adem\'as, todo \'album pertenece exactamente a un artista responsable y un artista puede publicar cero o varios \'albumes (1:N, participaci\'on total en \'ALBUM).
+\item \textbf{RN-05 (Composici\'on de \'albumes y duraciones v\'alidas --- CANCI\'ON-PERTENECE-\'ALBUM):} Un \'album agrupa cero, una o varias canciones y cada canci\'on pertenece como m\'aximo a un \'album (1:N, participaci\'on parcial en ambos extremos para admitir sencillos sin \'album y \'albumes reci\'en creados). Toda canci\'on debe tener una duraci\'on estrictamente positiva (\texttt{duracion\_segundos} $>0$) y todo \'album un a\~no lanzamiento v\'alido.
+\item \textbf{RN-06 (Clasificaci\'on musical --- CANCI\'ON-G\'ENERO):} Cada G\'ENERO tiene un nombre de g\'enero \'unico (\texttt{nombre\_genero}); toda canci\'on se clasifica en exactamente un g\'enero mediante la FK directa y obligatoria \texttt{id\_genero} en CANCI\'ON.
+\item \textbf{RN-07 (Propiedad y contenido de playlists --- OYENTE-CREACI\'ON-PLAYLIST y CANCI\'ON-PERTENECE-PLAYLIST):} Toda PLAYLIST se identifica por \texttt{id\_playlist}, es creada exactamente por un oyente (\texttt{nombre\_usuario}) y un oyente puede crear cero o varias playlists (1:N, participaci\'on total en PLAYLIST). Una playlist puede contener muchas canciones y una canci\'on aparecer en muchas playlists (M:N), sin permitir que una misma canci\'on se repita dentro de la misma playlist.
+\item \textbf{RN-08 (Calificaci\'on \'unica y condicionada --- OYENTE-CALIFICACI\'ON-CANCI\'ON):} Un oyente puede calificar varias canciones y una canci\'on recibir calificaciones de varios oyentes (M:N), pero cada oyente puede registrar a lo sumo una calificaci\'on (en escala de 1 a 5) por canci\'on (par \texttt{nombre\_usuario}, \texttt{id\_cancion}), y \'unicamente si ya la reprodujo al menos una vez en HISTORIAL\_REPRODUCCION.
+\item \textbf{RN-09 (Favoritos y seguimiento sin duplicados --- OYENTE-FAVORITO-CANCI\'ON y OYENTE-SEGUIR-ARTISTA):} Un oyente puede marcar m\'ultiples canciones como favoritas y seguir a m\'ultiples artistas (M:N en ambos casos), sin permitir pares duplicados (\texttt{nombre\_usuario}, \texttt{id\_cancion}) en favoritos ni (\texttt{nombre\_usuario}, \texttt{id\_usuario\_artista}) en seguimiento. F\'isicamente, los favoritos son la tabla propia FAVORITO.
+\item \textbf{RN-10 (Identificaci\'on y consistencia de HISTORIAL REPRODUCCION):} Un oyente puede reproducir la misma canci\'on varias veces en distintos momentos, por lo que cada evento de escucha se identifica de forma \'unica por (\texttt{nombre\_usuario}, \texttt{id\_cancion}, \texttt{fecha\_hora\_reproduccion}), y los segundos escuchados deben cumplir $0 \le \texttt{segundos\_escuchados} \le \texttt{duracion\_segundos}$ de la canci\'on reproducida.
+\item \textbf{RN-11 (Generaci\'on de recomendaciones musicales):} Solo se genera una recomendaci\'on para un oyente que cuente con al menos un registro en HISTORIAL REPRODUCCION; la canci\'on sugerida se calcula din\'amicamente (funci\'on almacenada, sin tabla propia) buscando una pista del mismo g\'enero que la \'ultima canci\'on reproducida por dicho oyente y retorna NULL si no existe historial previo.
+\item \textbf{RN-12 (Duraci\'on del \'album calculada):} La duraci\'on de cada \'ALBUM no se almacena: es la suma de \texttt{duracion\_segundos} de sus canciones asociadas (0 cuando a\'un no tiene canciones) y se calcula al consultar. (Antecedente: se consider\'o almacenarla sincronizada por disparadores; el dise\~no final la calcula para evitar anomal\'ias de actualizaci\'on.)
+\item \textbf{RN-13 (Auditor\'ia de cambios en calificaciones):} Toda modificaci\'on de la calificacion en CALIFICACION debe quedar registrada autom\'aticamente en una tabla de auditor\'ia (sin clave for\'anea hacia la tabla auditada, para preservar el registro hist\'orico) indicando oyente, canci\'on, calificaci\'on anterior, calificaci\'on nueva, usuario de base de datos y fecha/hora del cambio.
+\end{itemize}
+
+% ============================ 3. CONCEPUAL ============================
+\section{Modelo conceptual}
+
+\subsection{Entidades}
+\begin{enumerate}
+\item \textbf{USUARIO (Entidad fuerte / Superclase):} Almacena los datos comunes de acceso y registro (\texttt{id\_usuario}, \texttt{correo}, \texttt{nombre}, \texttt{fecha\_registro}, \texttt{pais}, \texttt{contrasena\_hash}; extras web \texttt{activo} y \texttt{es\_admin}). Especializaci\'on disjunta y total en OYENTE, ARTISTA y DISQUERA.
+\item \textbf{OYENTE (Subclase de USUARIO):} Perfil que consume m\'usica, crea playlists y registra interacciones (\texttt{nombre\_usuario}, \texttt{fecha\_nacimiento}, \texttt{sexo}; hereda la clave como \texttt{id\_usuario\_oyente}).
+\item \textbf{ARTISTA (Subclase de USUARIO):} Creador musical (independiente o vinculado a una disquera) que interpreta o compone obras (\texttt{nombre\_artista}, \texttt{tipo\_artista}, \texttt{id\_usuario\_disquera} opcional; hereda la clave como \texttt{id\_usuario\_artista}).
+\item \textbf{DISQUERA (Subclase de USUARIO):} Empresa productora que representa artistas y gestiona derechos de cat\'alogo (\texttt{nombre\_disquera}, \texttt{pais\_sede}, \texttt{correo\_contacto}; hereda la clave como \texttt{id\_usuario\_disquera}).
+\item \textbf{\'ALBUM (Entidad fuerte):} Producci\'on discogr\'afica publicada por un artista (\texttt{id\_album}, t\'itulo \'album, a\~no lanzamiento; duraci\'on calculada por suma de \texttt{duracion\_segundos}).
+\item \textbf{CANCI\'ON (Entidad fuerte):} Obra sonora individual reproducible en el sistema, con clave primaria local \texttt{id\_cancion} y \texttt{jamendo\_id} UNIQUE de sincronizaci\'on (\texttt{id\_cancion}, t\'itulo canci\'on, \texttt{duracion\_segundos}).
+\item \textbf{G\'ENERO (Entidad fuerte):} Categor\'ia musical que clasifica las canciones y sirve de criterio para las recomendaciones (\texttt{id\_genero}, nombre g\'enero).
+\item \textbf{PLAYLIST (Entidad fuerte):} Lista de reproducci\'on creada por un oyente (\texttt{id\_playlist}, \texttt{nombre\_usuario} dueno, nombre playlist, fecha creaci\'on, es p\'ublica).
+\item \textbf{HISTORIAL REPRODUCCION (Entidad d\'ebil / hist\'orica):} Registra cada evento de escucha realizado por un oyente sobre una canci\'on (discriminador: \texttt{fecha\_hora\_reproduccion}; atributo propio: \texttt{segundos\_escuchados}; toma \texttt{nombre\_usuario} e \texttt{id\_cancion} de sus dos relaciones identificadoras).
+\end{enumerate}
+
+\subsection{Relaciones}
+\begin{enumerate}
+\item CANCI\'ON-AUTOR-ARTISTA (M:N): Participaci\'on total en CANCI\'ON, parcial en ARTISTA.
+\item ARTISTA-PERTENECE-DISQUERA (N:1): Participaci\'on parcial en ARTISTA (0:1) y parcial en DISQUERA (0:N).
+\item OYENTE-CREACI\'ON-PLAYLIST (1:N): Participaci\'on parcial en OYENTE y total en PLAYLIST.
+\item OYENTE-CALIFICACI\'ON-CANCI\'ON (M:N): Participaci\'on parcial en ambos; atributos propios de la relaci\'on: \texttt{calificacion} y \texttt{fecha\_calificacion}.
+\item OYENTE-FAVORITO-CANCI\'ON (M:N, tabla propia FAVORITO): Participaci\'on parcial en ambos.
+\item OYENTE-SEGUIR-ARTISTA (M:N): Participaci\'on parcial en ambos.
+\item CANCI\'ON-G\'ENERO (N:1 v\'ia FK directa \texttt{id\_genero} obligatoria): Participaci\'on total en CANCI\'ON y parcial en G\'ENERO.
+\item CANCI\'ON-PERTENECE-PLAYLIST (M:N): Participaci\'on parcial en ambos.
+\item CANCI\'ON-PERTENECE-\'ALBUM (N:1): Participaci\'on parcial en CANCI\'ON y parcial en \'ALBUM.
+\item \'ALBUM-PERTENECE-ARTISTA (N:1): Participaci\'on total en \'ALBUM y parcial en ARTISTA.
+\item OYENTE-REALIZA-HISTORIAL REPRODUCCION (1:N, relaci\'on identificadora): Participaci\'on parcial en OYENTE y total en HISTORIAL REPRODUCCION.
+\item CANCI\'ON-REGISTRA-HISTORIAL REPRODUCCION (1:N, relaci\'on identificadora): Participaci\'on parcial en CANCI\'ON y total en HISTORIAL REPRODUCCION.
+\end{enumerate}
+
+\subsection{Diagrama Entidad Relaci\'on (ER)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Entidad Relacion Basico.drawio.png}
+\caption{Diagrama Entidad Relaci\'on (E-R b\'asico).}
+\label{fig:er_basico}
+\end{figure}
+
+\subsection{Diagrama Entidad Relaci\'on Extendido (E-R Extendido)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Entidad Relacion Extendido.drawio (1).png}
+\caption{Diagrama Entidad Relaci\'on Extendido.}
+\label{fig:eer_extendido}
+\end{figure}
+
+% ============================ 4. RELACIONAL Y NORMALIZACION ============================
+\section{Modelo relacional y normalizaci\'on}
+
+\subsection{Dependencias funcionales}
+El Cuadro~\ref{tab:df1} enumera las dependencias funcionales ($F$) vigentes en los 15 esquemas relacionales de Hell Music junto con la regla de negocio que origina cada una.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{center}
+\captionof{table}{Dependencias funcionales enumeradas por esquema y regla de negocio asociada.}\label{tab:df1}
+\begin{tabularx}{\textwidth}{@{}c >{\bfseries\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{1.6cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Esquema (Tabla)} & \textbf{Dependencia funcional} & \textbf{RN asociada} \\
+\midrule
+DF-01 & USUARIO & \texttt{id\_usuario} $\rightarrow$ \texttt{correo}, \texttt{nombre}, \texttt{fecha\_registro}, \texttt{pais}, \texttt{contrasena\_hash} & RN-01 \\
+DF-02 & USUARIO & correo $\rightarrow$ \texttt{id\_usuario} & RN-01 \\
+DF-03 & OYENTE & \texttt{id\_usuario\_oyente} $\rightarrow$ \texttt{nombre\_usuario}, \texttt{fecha\_nacimiento}, \texttt{sexo} & RN-01 \\
+DF-04 & OYENTE & \texttt{nombre\_usuario} $\rightarrow$ \texttt{id\_usuario\_oyente} & RN-01 \\
+DF-05 & DISQUERA & \texttt{id\_usuario\_disquera} $\rightarrow$ \texttt{nombre\_disquera}, \texttt{pais\_sede}, \texttt{correo\_contacto} & RN-01, RN-02 \\
+DF-06 & DISQUERA & \texttt{nombre\_disquera} $\rightarrow$ \texttt{id\_usuario\_disquera} & RN-01 \\
+DF-07 & ARTISTA & \texttt{id\_usuario\_artista} $\rightarrow$ \texttt{nombre\_artista}, \texttt{tipo\_artista}, \texttt{id\_usuario\_disquera} & RN-01, RN-03 \\
+DF-08 & ARTISTA & \texttt{nombre\_artista} $\rightarrow$ \texttt{id\_usuario\_artista} & RN-01 \\
+DF-09 & ALBUM & \texttt{id\_album} $\rightarrow$ \texttt{titulo\_album}, \texttt{anio\_lanzamiento}, \texttt{id\_usuario\_artista} & RN-04, RN-12 \\
+DF-10 & GENERO & \texttt{id\_genero} $\rightarrow$ \texttt{nombre\_genero} & RN-06 \\
+DF-11 & GENERO & \texttt{nombre\_genero} $\rightarrow$ \texttt{id\_genero} & RN-06 \\
+DF-12 & CANCI\'ON & \texttt{id\_cancion} $\rightarrow$ \texttt{titulo\_cancion}, \texttt{duracion\_segundos}, \texttt{id\_album} & RN-05, RN-06 \\
+DF-13 & PLAYLIST & \texttt{id\_playlist} $\rightarrow$ \texttt{nombre\_usuario}, \texttt{nombre\_playlist}, \texttt{fecha\_creacion}, \texttt{es\_publica} & RN-07 \\
+DF-14 & HISTORIAL REPRODUCCION & \texttt{nombre\_usuario}, \texttt{id\_cancion}, \texttt{fecha\_hora\_reproduccion} $\rightarrow$ \texttt{segundos\_escuchados} & RN-10 \\
+DF-15 & CALIFICACION & \texttt{nombre\_usuario}, \texttt{id\_cancion} $\rightarrow$ \texttt{calificacion}, \texttt{fecha\_calificacion} & RN-08 \\
+DF-16 & AUDITORIA CALIFICACION & \texttt{id\_auditoria} $\rightarrow$ \texttt{nombre\_usuario}, \texttt{id\_cancion}, \texttt{calificacion\_anterior}, \texttt{calificacion\_nueva}, \texttt{usuario\_bd}, \texttt{fecha\_hora\_cambio} & RN-13 \\
+--- & CANCI\'ON ARTISTA & Sin dependencias funcionales no triviales ($F = \emptyset$). & RN-04 \\
+--- & PLAYLIST CANCI\'ON & Sin dependencias funcionales no triviales ($F = \emptyset$). & RN-07 \\
+--- & FAVORITO & Sin dependencias funcionales no triviales ($F = \emptyset$). & RN-09 \\
+--- & SEGUIR ARTISTA & Sin dependencias funcionales no triviales ($F = \emptyset$). & RN-09 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+}
+
+Nota: La regla RN-11 (recomendaci\'on musical) no genera tabla ni dependencia funcional, pues se implementa din\'amicamente como funci\'on almacenada sobre HISTORIAL REPRODUCCION y CANCI\'ON.
+
+\subsection{Normalizaci\'on}
+\subsubsection{Justificaci\'on general de normalizaci\'on (1FN, 2FN, 3FN y FNBC)}
+\begin{itemize}
+\item \textbf{Cumplimiento de 1FN:} Todos los atributos de los 15 esquemas toman valores at\'omicos indivisibles; no existen grupos repetitivos ni atributos multivaluados, y cada relaci\'on cuenta con una clave primaria definida.
+\item \textbf{Cumplimiento de 2FN:} En todas las tablas con clave simple (USUARIO, OYENTE, DISQUERA, ARTISTA, ALBUM, GENERO, CANCI\'ON, PLAYLIST y AUDITORIA CALIFICACION), la 2FN se cumple autom\'aticamente. En las tablas con clave compuesta (HISTORIAL REPRODUCCION y CALIFICACION), los atributos no primos (\texttt{segundos\_escuchados}, \texttt{calificacion} y \texttt{fecha\_calificacion}) dependen funcionalmente de la clave compuesta completa y no de ning\'un subconjunto propio. En las tablas asociativas M:N (CANCI\'ON ARTISTA, PLAYLIST CANCI\'ON, FAVORITO y SEGUIR), todos los atributos son primos y no existen dependencias funcionales no triviales.
+\item \textbf{Cumplimiento de 3FN y FNBC:} En absolutamente todos los esquemas del modelo, para toda dependencia funcional no trivial $X \rightarrow Y$ vigente en el esquema, el determinante $X$ es superclave (en todos los casos coincide con una clave candidata), o bien $F = \emptyset$. Por lo tanto, no existen dependencias transitivas sobre atributos no primos (3FN) ni determinantes no superclave determinando atributos primos (FNBC). En particular, separar DISQUERA de ARTISTA elimina la transitividad \texttt{id\_usuario\_artista} $\rightarrow$ \texttt{id\_usuario\_disquera} $\rightarrow$ \texttt{nombre\_disquera}, \texttt{pais\_sede}, \texttt{correo\_contacto}, y separar CANCI\'ON ARTISTA evita dependencias transitivas entre CANCI\'ON y ALBUM respecto a la autor\'ia.
+\end{itemize}
+
+\subsubsection{Duraci\'on del \'album calculada (no almacenada)}
+La duraci\'on de un \'album no se almacena en ALBUM: se obtiene sumando \texttt{duracion\_segundos} de las canciones asociadas (0 sin canciones). (Antecedente: se consider\'o como desnormalizaci\'on controlada sincronizada por disparadores; el dise\~no final la calcula al consultar para evitar anomal\'ias de actualizaci\'on.)
+
+
+\subsection{Claves candidatas}
+\subsubsection{Determinaci\'on de claves candidatas y c\'alculo de cierres}
+Para cada uno de los 15 esquemas de Hell Music, las claves candidatas se determinan clasificando sus atributos seg\'un su aparici\'on en $F$ en cuatro grupos: solo izquierda (SI), en ning\'un lado (N), ambos lados (AL) y solo derecha (SD). El conjunto N\'ucleo = SI $\cup$ N debe pertenecer obligatoriamente a toda clave candidata; mediante el c\'alculo de cierres ($X^+$) se verifica que cada clave propuesta sea superclave ($X^+ = R$) y m\'inima (ning\'un subconjunto propio alcanza $R$). El Cuadro~\ref{tab:claves} consolida el n\'ucleo, los cierres determinantes, las claves candidatas y la clave primaria (PK) elegida para los 15 esquemas.
+
+{\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{center}
+\captionof{table}{Resumen de determinaci\'on de claves candidatas y cierres ($X^+$) para los 15 esquemas.}\label{tab:claves}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.8cm}@{}}
+\toprule
+\textbf{Esquema} & \textbf{N\'ucleo / AL} & \textbf{Cierres clave} & \textbf{Claves candidatas (PK)} \\
+\midrule
+USUARIO & N\'ucleo: $\emptyset$; AL: \texttt{id\_usuario}, correo & $\{\texttt{id\_usuario}\}^+ = R$;\newline $\{\text{correo}\}^+ = R$ & $\{\texttt{id\_usuario}\}$, $\{\text{correo}\}$; PK: $\{\texttt{id\_usuario}\}$ \\
+OYENTE & N\'ucleo: $\emptyset$; AL: \texttt{id\_usuario\_oyente}, \texttt{nombre\_usuario} & $\{\texttt{id\_usuario\_oyente}\}^+ = R$;\newline $\{\texttt{nombre\_usuario}\}^+ = R$ & $\{\texttt{id\_usuario\_oyente}\}$, $\{\texttt{nombre\_usuario}\}$; PK: $\{\texttt{id\_usuario\_oyente}\}$ \\
+DISQUERA & N\'ucleo: $\emptyset$; AL: \texttt{id\_usuario\_disquera}, \texttt{nombre\_disquera} & $\{\texttt{id\_usuario\_disquera}\}^+ = R$;\newline $\{\texttt{nombre\_disquera}\}^+ = R$ & $\{\texttt{id\_usuario\_disquera}\}$, $\{\texttt{nombre\_disquera}\}$; PK: $\{\texttt{id\_usuario\_disquera}\}$ \\
+ARTISTA & N\'ucleo: $\emptyset$; AL: \texttt{id\_usuario\_artista}, \texttt{nombre\_artista} & $\{\texttt{id\_usuario\_artista}\}^+ = R$;\newline $\{\texttt{nombre\_artista}\}^+ = R$ & $\{\texttt{id\_usuario\_artista}\}$, $\{\texttt{nombre\_artista}\}$; PK: $\{\texttt{id\_usuario\_artista}\}$ \\
+GENERO & N\'ucleo: $\emptyset$; AL: \texttt{id\_genero}, nombre g\'enero & $\{\texttt{id\_genero}\}^+ = R$;\newline $\{\text{nombre g\'enero}\}^+ = R$ & $\{\texttt{id\_genero}\}$, $\{\text{nombre g\'enero}\}$; PK: $\{\texttt{id\_genero}\}$ \\
+ALBUM & N\'ucleo: \texttt{id\_album} & $\{\texttt{id\_album}\}^+ = R$ & PK: $\{\texttt{id\_album}\}$ \\
+CANCI\'ON & N\'ucleo: \texttt{id\_cancion} & $\{\texttt{id\_cancion}\}^+ = R$ & PK: $\{\texttt{id\_cancion}\}$ \\
+PLAYLIST & N\'ucleo: \texttt{id\_playlist} & $\{\texttt{id\_playlist}\}^+ = R$ & PK: $\{\texttt{id\_playlist}\}$ \\
+AUDITORIA CALIFICACION & N\'ucleo: \texttt{id\_auditoria} & $\{\texttt{id\_auditoria}\}^+ = R$ & PK: $\{\texttt{id\_auditoria}\}$ \\
+HISTORIAL REPRODUCCION & N\'ucleo: \texttt{nombre\_usuario}, \texttt{id\_cancion}, \texttt{fecha\_hora\_reproduccion} & $\{\texttt{nombre\_usuario}, \texttt{id\_cancion}, \allowbreak \texttt{fecha\_hora\_reproduccion}\}^+ = R$ & PK: $\{\texttt{nombre\_usuario}, \texttt{id\_cancion}, \allowbreak \texttt{fecha\_hora\_reproduccion}\}$ \\
+CALIFICACION & N\'ucleo: \texttt{nombre\_usuario}, \texttt{id\_cancion} & $\{\texttt{nombre\_usuario}, \texttt{id\_cancion}\}^+ = R$ & PK: $\{\texttt{nombre\_usuario}, \texttt{id\_cancion}\}$ \\
+CANCI\'ON ARTISTA & N\'ucleo ($F=\emptyset$): $R$ & $R^+ = R$; subconj. propios $\neq R$ & PK: $\{\texttt{id\_cancion}, \texttt{id\_usuario\_artista}\}$ \\
+PLAYLIST CANCI\'ON & N\'ucleo ($F=\emptyset$): $R$ & $R^+ = R$; subconj. propios $\neq R$ & PK: $\{\texttt{id\_playlist}, \texttt{id\_cancion}\}$ \\
+FAVORITO & N\'ucleo ($F=\emptyset$): $R$ & $R^+ = R$; subconj. propios $\neq R$ & PK: $\{\texttt{nombre\_usuario}, \texttt{id\_cancion}\}$ \\
+SEGUIR & N\'ucleo ($F=\emptyset$): $R$ & $R^+ = R$; subconj. propios $\neq R$ & PK: $\{\texttt{nombre\_usuario}, \texttt{id\_usuario\_artista}\}$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+}
+
+Justificaci\'on de cierres y minimalidad por caso: Esquemas con n\'ucleo vac\'io y dos claves simples (USUARIO, OYENTE, DISQUERA, ARTISTA, GENERO): ambos atributos de AL se determinan mutuamente. Por ejemplo, en USUARIO, $\{\text{correo}\}^+$ incorpora \texttt{id\_usuario} en la pasada 1 y el resto de atributos en la pasada 2 ($\{\text{correo}\}^+ = R$). Al ser de tama\~no 1 son m\'inimas, y su uni\'on se descarta por no ser m\'inima. Se elige el id subrogado como PK por ser inmutable. Esquemas con n\'ucleo simple (ALBUM, CANCI\'ON, PLAYLIST, AUDITORIA CALIFICACION): el \'unico atributo en SI alcanza $R$ en una pasada; al ser obligatorio y de tama\~no 1, es la \'unica clave candidata. Esquemas con n\'ucleo compuesto (HISTORIAL REPRODUCCION y CALIFICACION): el n\'ucleo completo alcanza $R$, mientras que ning\'un subconjunto propio activa la \'unica DF del esquema (en CALIFICACION, $\{\texttt{nombre\_usuario}\}^+ = \{\texttt{nombre\_usuario}\} \neq R$ y $\{\texttt{id\_cancion}\}^+ = \{\texttt{id\_cancion}\} \neq R$; an\'alogamente para los pares propios de HISTORIAL REPRODUCCION), demostrando su minimalidad. Tablas asociativas con $F = \emptyset$ (CANCI\'ON ARTISTA, PLAYLIST CANCI\'ON, FAVORITO, SEGUIR): al no existir DF no triviales, ning\'un subconjunto propio $S \subsetneq R$ determina atributos adicionales ($S^+ = S \neq R$), por lo que el par completo es la \'unica clave candidata.
+
+\subsubsection{Atributos primos, no primos y verificaci\'on de 3FN / FNBC}
+A partir de las claves candidatas consolidadas en el Cuadro~\ref{tab:claves}, los atributos primos corresponden a ambos atributos de AL en los esquemas con n\'ucleo vac\'io (USUARIO, OYENTE, DISQUERA, ARTISTA y GENERO), a los atributos del N\'ucleo en los esquemas de n\'ucleo simple o compuesto (ALBUM, CANCI\'ON, PLAYLIST, AUDITORIA CALIFICACION, HISTORIAL REPRODUCCION y CALIFICACION), y al esquema completo en las tablas asociativas con $F = \emptyset$ (CANCI\'ON ARTISTA, PLAYLIST CANCI\'ON, FAVORITO y SEGUIR); los atributos restantes son no primos. En los 15 esquemas del modelo, todo determinante situado a la izquierda de una dependencia funcional no trivial coincide con una clave candidata (es superclave), o bien $F = \emptyset$. Por lo tanto, no existen dependencias parciales ni transitivas y el dise\~no completo alcanza formalmente 3FN y FNBC.
+
+\subsection{Esquema relacional}
+La transformaci\'on del modelo ER (9 entidades y 12 relaciones binarias) al modelo relacional produce 15 tablas: 9 tablas correspondientes a las entidades del ER (tabla para la superclase USUARIO m\'as una tabla por cada subclase con clave primaria heredada), 4 tablas asociativas de relaciones M:N (CANCI\'ON ARTISTA, PLAYLIST CANCI\'ON, FAVORITO y SEGUIR), CALIFICACION como tabla de relaci\'on con atributos propios, y 1 tabla para auditor\'ia (AUDITORIA CALIFICACION, RN-13).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Modelo Relacional.png}
+\caption{Modelo relacional.}
+\label{fig:modelo_relacional}
+\end{figure}
+
+
+% ============================ 5. DICCIONARIO ============================
+\section{Diccionario de datos}
+La Tabla~\ref{tab:dic} describe las 15 tablas del esquema: clave primaria, atributos principales con tipo MySQL y restricci\'on, y descripci\'on breve.
+
+{\scriptsize
+\begin{longtable}{@{}p{2.6cm} p{3.2cm} p{6.0cm} p{3.2cm}@{}}
+\caption{Diccionario de datos de las 15 tablas (fuente: \texttt{01\_ddl.sql}).}\label{tab:dic}\\
+\toprule
+\textbf{Tabla} & \textbf{PK} & \textbf{Atributos clave (tipo MySQL y restricci\'on)} & \textbf{Descripci\'on} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tabla} & \textbf{PK} & \textbf{Atributos clave (tipo y restricci\'on)} & \textbf{Descripci\'on} \\
+\midrule
+\endhead
+\texttt{genero} & \texttt{id\_genero} & \texttt{id\_genero} INTEGER NN PK; \texttt{nombre\_genero} VARCHAR(50) NN UK & Cat\'alogo de g\'eneros. \\
+\texttt{usuario} & \texttt{id\_usuario} & \texttt{id\_usuario} INTEGER NN PK; \texttt{correo} VARCHAR(120) NN UK; \texttt{nombre} VARCHAR(50) NN; \texttt{fecha\_registro} DATE NN; \texttt{pais} VARCHAR(60) NN; \texttt{contrasena\_hash} VARCHAR(255) NN; \texttt{activo} BOOLEAN NN DEF TRUE (extra web); \texttt{es\_admin} BOOLEAN NN DEF FALSE (extra web) & Superclase de cuentas; la especializaci\'on se prueba por la fila en la subtabla. \\
+\texttt{oyente} & \texttt{id\_usuario\_oyente} & \texttt{id\_usuario\_oyente} INTEGER NN PK/FK a \texttt{usuario}; \texttt{nombre\_usuario} VARCHAR(50) NN UK; \texttt{fecha\_nacimiento} DATE NN; \texttt{sexo} VARCHAR(20) NN & Perfil oyente; \texttt{nombre\_usuario} es su clave natural de referencia. \\
+\texttt{disquera} & \texttt{id\_usuario\_disquera} & \texttt{id\_usuario\_disquera} INTEGER NN PK/FK a \texttt{usuario}; \texttt{nombre\_disquera} VARCHAR(100) NN UK; \texttt{pais\_sede} VARCHAR(60) NN; \texttt{correo\_contacto} VARCHAR(120) NN & Datos comerciales p\'ublicos. \\
+\texttt{artista} & \texttt{id\_usuario\_artista} & \texttt{id\_usuario\_artista} INTEGER NN PK/FK a \texttt{usuario}; \texttt{nombre\_artista} VARCHAR(100) NN UK; \texttt{tipo\_artista} VARCHAR(40) NN CHECK(INDEPENDIENTE/VINCULADO); \texttt{id\_usuario\_disquera} INTEGER nulo FK; \texttt{biografia} VARCHAR(500) nulo; \texttt{pais\_origen} VARCHAR(60) nulo; \texttt{foto\_url} VARCHAR(512) nulo; \texttt{jamendo\_id} BIGINT nulo UK (extras web) & Creador; disquera nula = independiente. \\
+\texttt{album} & \texttt{id\_album} & \texttt{id\_album} INTEGER NN PK; \texttt{titulo\_album} VARCHAR(120) NN; \texttt{anio\_lanzamiento} INTEGER NN CHECK 1900--2100; \texttt{id\_usuario\_artista} INTEGER NN FK; \texttt{portada\_url} VARCHAR(512) nulo; \texttt{jamendo\_id} BIGINT nulo UK; UK(\texttt{id\_usuario\_artista},t\'itulo,a\~no) & Producci\'on discogr\'afica; duraci\'on por SUMA al consultar. \\
+\texttt{cancion} & \texttt{id\_cancion} & \texttt{id\_cancion} INTEGER NN PK local; \texttt{jamendo\_id} BIGINT nulo UK; \texttt{titulo\_cancion} VARCHAR(150) NN; \texttt{duracion\_segundos} INTEGER NN CHECK $>0$; \texttt{id\_album} INTEGER nulo FK; \texttt{id\_genero} INTEGER NN FK (g\'enero directo obligatorio); \texttt{ruta\_archivo\_audio} VARCHAR(500) NN; \texttt{portada\_url}/\texttt{licencia\_url} VARCHAR(512) nulos; \texttt{num\_pista} INTEGER nulo CHECK $>0$; \texttt{es\_explicita} BOOLEAN NN DEF FALSE & Obra sonora (sin binario de audio). \\
+\texttt{cancion\_artista} & (\texttt{id\_cancion},\texttt{id\_usuario\_artista}) & PK compuesta, FK a ambas; sin \texttt{rol} (principal = menor \texttt{id\_usuario\_artista}) & Autor\'ia M:N con colaboraciones. \\
+\texttt{playlist} & \texttt{id\_playlist} & \texttt{id\_playlist} INTEGER NN PK; \texttt{nombre\_playlist} VARCHAR(100) NN UK(\texttt{nombre\_usuario},nombre); \texttt{fecha\_creacion} DATE NN; \texttt{es\_publica} BOOLEAN NN DEF TRUE; \texttt{nombre\_usuario} VARCHAR(50) NN FK a \texttt{oyente}(\texttt{nombre\_usuario}) & Lista del oyente. \\
+\texttt{playlist\_cancion} & (\texttt{id\_playlist},\texttt{id\_cancion}) & PK compuesta, FK a ambas, sin atributos extra & Contenido sin repeticiones. \\
+\texttt{historial\_reproduccion} & (\texttt{nombre\_usuario}, \allowbreak\texttt{id\_cancion}, \allowbreak\texttt{fecha\_hora}) & \texttt{nombre\_usuario} VARCHAR(50) NN FK; \texttt{id\_cancion} INTEGER NN FK; \texttt{fecha\_hora\_reproduccion} TIMESTAMP(6) NN; \texttt{segundos\_escuchados} INTEGER NN CHECK $\ge 0$ (disparador $\le$ duraci\'on) & Historial de escuchas. \\
+\texttt{calificacion} & (\texttt{nombre\_usuario},\texttt{id\_cancion}) & PK compuesta, FK a ambas; \texttt{calificacion} TINYINT NN CHECK 1--5; \texttt{fecha\_calificacion} TIMESTAMP(6) NN DEF CURRENT\_TIMESTAMP(6) & Nota condicionada a escucha previa. \\
+\texttt{favorito} & (\texttt{nombre\_usuario},\texttt{id\_cancion}) & PK compuesta, FK a ambas CASCADE & Canciones favoritas del oyente (tabla propia). \\
+\texttt{seguir} & (\texttt{nombre\_usuario},\texttt{id\_usuario\_artista}) & PK compuesta, FK a ambas CASCADE & Seguimiento sin duplicados. \\
+\texttt{auditoria\_calificacion} & \texttt{id\_auditoria} & \texttt{id\_auditoria} BIGINT NN PK AUTO\_INCREMENT; \texttt{nombre\_usuario} VARCHAR(50) NN sin FK; \texttt{id\_cancion} INTEGER NN sin FK; \texttt{calificacion\_anterior}/\texttt{calificacion\_nueva} TINYINT nulos; \texttt{usuario\_bd} VARCHAR(120) NN; \texttt{fecha\_hora\_cambio} TIMESTAMP(6) NN DEF & Registro hist\'orico sin FK (RN-13). \\
+\bottomrule
+\end{longtable}
+}
+
+% ============================ 6. IMPLEMENTACION ============================
+\section{Implementaci\'on en MySQL}
+La implementaci\'on corre en \textbf{MySQL 8.0.46}. Sobre un servidor vac\'io, el orden de ejecuci\'on es \texttt{01\_ddl.sql} $\rightarrow$ \texttt{02\_dml\_datos.sql} $\rightarrow$ \texttt{03\_consultas.sql} (solo lectura) $\rightarrow$ \texttt{04\_vistas.sql} $\rightarrow$ \texttt{05\_programacion.sql} $\rightarrow$ \texttt{06\_pruebas.sql}: la programaci\'on almacenada se crea \emph{despu\'es} de los datos, de modo que estos deben cumplir las RN por s\'i mismos y no pasan por los disparadores. La ejecuci\'on desde cero de 01--05 no produjo errores.
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \textbf{Tablas} & \textbf{Vistas} & \textbf{Procedimientos} & \textbf{Funciones} & \textbf{Disparadores} \\
+\midrule
+PR-00 observado & 15 & 9 & 2 & 1 & 7 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Conteos tras \texttt{02\_dml\_datos.sql}: \texttt{usuario} 83, \texttt{oyente} 30, \texttt{artista} 50, \texttt{disquera} 3, \texttt{genero} 9, \texttt{album} 136, \texttt{cancion} 482 (todas Jamendo), \texttt{cancion\_artista} 482, \texttt{playlist} 20, \texttt{playlist\_cancion} 149, \texttt{historial\_reproduccion} 271, \texttt{calificacion} 55, \texttt{favorito} 10, \texttt{seguir} 28, \texttt{auditoria\_calificacion} 12. Se cumplen los m\'inimos de la gu\'ia (10 tuplas por tabla no cat\'alogo, 30 en la transaccional principal); \texttt{genero} (9) y \texttt{disquera} (3) son cat\'alogos menores exceptuados. Integridad verificada: 0 historiales con segundos mayores que la duraci\'on, 0 calificaciones sin historial previo, 0 canciones sin g\'enero ni autor y 0 favoritos duplicados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{capturas/salida_ejecucion_pr00.png}
+\caption{Salida de la ejecuci\'on desde cero (01--05) y resultado de PR-00, obtenida del cliente \texttt{mysql} sobre un servidor MySQL desechable con la base \texttt{hell\_music} creada desde cero. No es el panel Output de MySQL Workbench.}
+\label{fig:salida_ejecucion}
+\end{figure}
+
+% ============================ 7. CONSULTAS Y VISTAS ============================
+\section{Consultas y vistas}
+
+\subsection{Las 10 consultas de \texttt{03\_consultas.sql}}
+El archivo contiene diez consultas numeradas C1--C10, con fechas de corte fijas sobre el rango sembrado (2026) para resultados reproducibles; en producci\'on los par\'ametros usar\'ian \texttt{CURRENT\_DATE}. Los top-N se resuelven con \texttt{ROW\_NUMBER()} (sin LIMIT/TOP). El c\'odigo completo vive en \texttt{03\_sql/03\_consultas.sql}.
+
+{\footnotesize
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l X l@{}}
+\toprule
+\textbf{ID} & \textbf{Pregunta de negocio} & \textbf{Tipo} \\
+\midrule
+C1 & Top 10 canciones m\'as reproducidas en los \'ultimos 30 d\'ias del corte y oyentes \'unicos. & Rango de fechas, GROUP BY, ventana \\
+C2 & Artistas m\'as reproducidos por g\'enero directo de la canci\'on: reproducciones y oyentes \'unicos. & 4 tablas, GROUP BY, ventana particionada \\
+C3 & Porcentaje de reproducciones de cada oyente en sus playlists propias frente a fuera de ellas (el historial no guarda origen). & 3 tablas, agregaci\'on condicional \\
+C4 & Oyentes intensivos que nunca han calificado ($>2$ h en un mes de demostraci\'on y sin calificaci\'on). & GROUP BY/HAVING + NOT EXISTS \\
+C5 & Playlists p\'ublicas con m\'as canciones y artistas distintos en su contenido. & 4 tablas, GROUP BY, ventana \\
+C6 & Top 5 artistas por pa\'is del oyente en los \'ultimos 30 d\'ias y oyentes del mismo pa\'is del artista. & 4 tablas, rango, ventana particionada \\
+C7 & G\'enero m\'as escuchado por pa\'is del oyente, en pa\'ises con al menos 10 reproducciones. & Subconsulta, 4 tablas, GROUP BY/HAVING \\
+C8 & Crecimiento de escuchas por g\'enero directo entre octubre y noviembre de 2026. & Rango de fechas, GROUP BY, pivote condicional \\
+C9 & Artista m\'as escuchado en Colombia en el \'ultimo a\~no y porcentaje desde el exterior. & 4 tablas, rango, ventana \\
+C10 & Canciones del cat\'alogo nunca reproducidas, con artista principal y g\'enero directo. & NOT EXISTS (antijoin), 3 tablas \\
+\bottomrule
+\end{tabularx}
+\end{center}
+}
+
+Las consultas devuelven las siguientes filas acotadas: C1=10, C2=17, C3=29, C4=1, C5=10, C6=48, C7=10, C8=6, C9=1, C10=20.
+
+\subsection{\'Algebra relacional (C1, C4 y C10)}
+Notaci\'on: $\pi$ proyecci\'on, $\sigma$ selecci\'on, $\bowtie$ join por llave, $\gamma$ agrupaci\'on/agregaci\'on, $\tau$ ordenamiento, $\triangleright$ antijoin.
+
+\textbf{C1.} $R_1 = \sigma_{\text{fecha} \in [2026\text{-}11\text{-}13,\,2026\text{-}12\text{-}13)}(\texttt{historial\_reproduccion}) \bowtie \texttt{cancion}$;\newline $R_2 = \gamma_{\texttt{id\_cancion},\,\texttt{titulo}}(\text{COUNT}(*)\rightarrow \text{total},\ \text{COUNT DISTINCT oyente}\rightarrow\text{\'unicos})(R_1)$; $C_1 = \pi(\sigma_{\text{posici\'on}\le10}(\tau_{\text{total DESC}}(R_2)))$.
+
+\textbf{C4.} Consumo $= \text{filtrar } \gamma_{\texttt{nombre\_usuario},\,\text{a\~no},\,\text{mes}}(\sigma_{\text{a\~no}=2026}(\texttt{historial\_reproduccion}))$ con suma de segundos $>7200$; Nunca $= \texttt{oyente} \triangleright \texttt{calificacion}$ (antijoin, el NOT EXISTS); $C_4 = \text{Consumo} \bowtie \text{Nunca} \bowtie \texttt{usuario}$ proyectado a oyente, pa\'is, mes, segundos y horas.
+
+\textbf{C10.} SinRepro $= \texttt{cancion} \triangleright \texttt{historial\_reproduccion}$ (antijoin por \texttt{id\_cancion});\newline $C_{10} = \pi(\sigma_{\text{posici\'on}\le20}(\tau_{\texttt{titulo}}(\text{SinRepro} \bowtie \texttt{cancion} \bowtie_{\text{izq.}} \text{autor princ.} \bowtie_{\text{izq.}} \text{g\'enero directo})))$.
+
+\subsection{Las 9 vistas de \texttt{04\_vistas.sql}}
+Las vistas ocultan datos sensibles (correo, hash de contrase\~na, fecha de nacimiento); el filtrado por fila (un oyente solo ve su historial) lo aplica la aplicaci\'on con WHERE sobre el usuario en sesi\'on.
+
+{\footnotesize
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Vista} & \textbf{Prop\'osito} \\
+\midrule
+\texttt{vw\_usuario\_publico} & Perfil p\'ublico de usuarios activos, sin credenciales (RF-01/RN-01). \\
+\texttt{vw\_oyente\_publico} & Perfil p\'ublico de oyente (\texttt{nombre\_usuario} y pa\'is) (RF-01). \\
+\texttt{vw\_artista\_publico} & Perfil p\'ublico de artista (bio, tipo, pa\'is de origen) (RF-01/RF-03). \\
+\texttt{vw\_disquera\_publica} & Datos comerciales p\'ublicos de la disquera (RF-01/RN-02). \\
+\texttt{vw\_album\_detalle} & \'Album con artista y disquera del artista (RF-02/RF-03). \\
+\texttt{vw\_catalogo\_canciones} & Cat\'alogo con \'album, artista principal (\texttt{id\_artista}) y g\'enero directo; la consume la web (RF-02/RF-03/RN-06). \\
+\texttt{vw\_playlist\_publica} & Playlists p\'ublicas con creador y contador de canciones (RF-04). \\
+\texttt{vw\_historial\_analitica} & Historial detallado para an\'alisis/admin (RF-09). \\
+\texttt{vw\_favorito\_cancion} & Favoritos por oyente con t\'itulo de canci\'on (RF-08). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+}
+
+% ============================ 8. PROGRAMACION ============================
+\section{Programaci\'on almacenada}
+Para garantizar las reglas de negocio que exceden la expresividad del DDL declarativo en MySQL 8 (validaciones entre tablas, atomicidad al insertar en m\'ultiples relaciones, c\'alculos din\'amicos y auditor\'ia hist\'orica), se implementaron \textbf{2 procedimientos almacenados, 1 funci\'on almacenada y 7 disparadores} en el archivo \texttt{05\_programacion.sql} (despu\'es de los datos). El Cuadro~\ref{tab:prog} resume cada objeto y su justificaci\'on. Limitaciones de MySQL asumidas: un CHECK no admite subconsultas (por eso RN-08 y RN-10 usan disparadores) y \texttt{ON DELETE CASCADE} no activa disparadores (borrar una canci\'on elimina sus filas de \texttt{cancion\_artista} sin pasar por la guarda del \'ultimo autor; la inserci\'on directa sin autor solo se cierra obligando el alta por el procedimiento).
+
+{\footnotesize
+\begin{center}
+\captionof{table}{Objetos de programaci\'on almacenada de \texttt{05\_programacion.sql}.}\label{tab:prog}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Tipo / Objeto} & \textbf{RF/RN} & \textbf{Prop\'osito y justificaci\'on} \\
+\midrule
+SP \texttt{sp\_registrar\_oyente} & RF-01/RN-01 & Inserta at\'omicamente en USUARIO y OYENTE en una transacci\'on con ROLLBACK; ID local MAX+1, contrase\~na ya hasheada. \\
+SP \texttt{sp\_registrar\_cancion\_con\_autor} & RF-02/RF-03/RN-04 & Inserta at\'omicamente en CANCI\'ON (con g\'enero directo obligatorio) y CANCI\'ON\_ARTISTA; autor NULL/inexistente: SIGNAL 1644 / error 1452 con rollback. \\
+FN \texttt{fn\_recomendar\_cancion(p\_nombre\_usuario)} & RF-07/RN-11 & READS SQL DATA: g\'enero directo de la \'ultima escucha y otra pista del mismo g\'enero (menor ID); NULL sin historial. \\
+TRG \texttt{trg\_calificacion\_bi}/\texttt{\_bu} & RF-05/RN-08 & BEFORE INSERT/UPDATE: exige historial previo del par (\texttt{nombre\_usuario}, canci\'on); sin ella, SIGNAL 1644. \\
+TRG \texttt{trg\_historial\_bi}/\texttt{\_bu} & RF-06/RN-10 & BEFORE INSERT/UPDATE: valida $0 \le$ \texttt{segundos\_escuchados} $\le$ \texttt{duracion\_segundos} de la canci\'on concreta; SIGNAL 1644. \\
+TRG \texttt{trg\_calificacion\_au} & RF-09/RN-13 & AFTER UPDATE: si la calificacion cambia, registra en AUDITORIA\_CALIFICACION (anterior, nueva, CURRENT\_USER(), ahora), sin FK. \\
+TRG \texttt{trg\_cancion\_artista\_bd}/\texttt{\_bu} & RN-04 & BEFORE DELETE/UPDATE: impide retirar al \'unico autor o mover su \'unica fila a otra canci\'on. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+}
+
+La duraci\'on del \'album se calcula al consultar y la especializaci\'on entre subclases se prueba por la existencia de la fila en la subtabla (PK/FK a USUARIO), con el login de oyente exigiendo esa fila. Cobertura: cali\-fi\-ca\-ci\'on previa (RN-08) e historial en segundos (RN-10) cubren INSERT y UPDATE; la guarda de autor\'ia (RN-04) cubre DELETE y UPDATE; la auditor\'ia (RN-13) cubre UPDATE con cambio de calificacion.
+
+% ============================ 9. PRUEBAS ============================
+\section{Pruebas y validaci\'on}
+Tras PR-00 (15/9/2/1/7), la parte PASS de \texttt{06\_pruebas.sql} se ejecuta en lote sin errores y los rechazos, uno por uno, verificando que no quedan escrituras parciales. El Cuadro~\ref{tab:pruebas} resume los casos.
+
+{\footnotesize
+\begin{center}
+\captionof{table}{Casos de prueba de \texttt{06\_pruebas.sql}: cumple y viola.}\label{tab:pruebas}
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{ID} & \textbf{Caso que cumple} & \textbf{Caso que viola / borde} \\
+\midrule
+PR-01 & \texttt{sp\_registrar\_oyente}: nace usuario+oyente (\texttt{nombre\_usuario} prueba). & PR-07: correo duplicado $\rightarrow$ 1062, sin filas fantasma. \\
+PR-02 & \texttt{sp\_registrar\_cancion\_con\_autor}: canci\'on con autor y g\'enero directo (artista 44). & PR-08: artista inexistente $\rightarrow$ 1452; PR-09: autor NULL $\rightarrow$ 1644 RN-04. \\
+PR-03 & \texttt{fn\_recomendar\_cancion('melomano\_02')}: otra pista Pop (distinta de la 217). & PR-03b: oyente sin historial $\rightarrow$ NULL (RN-11). \\
+PR-04 & Calificaci\'on v\'alida 4$\rightarrow$2 con fila de auditor\'ia (4 $|$ 2), en transacci\'on. & PR-10/PR-11: calificar sin escucha previa (BI/BU) $\rightarrow$ 1644 RN-08. \\
+PR-05 & Historial con segundos v\'alidos ($=20$), sin error. & PR-12/PR-13: segundos $=$ duraci\'on+1 (BI/BU) $\rightarrow$ 1644 RN-10. \\
+PR-06 & Con dos autores, sale el invitado y queda 1 autor. & PR-14: borrar al \'unico autor $\rightarrow$ 1644 RN-04; PR-15: mover al \'unico autor a otra canci\'on $\rightarrow$ 1644 RN-04. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+}
+
+Total de rechazos: 1062 $\times1$, 1452 $\times1$ y 1644 $\times7$, sin escrituras parciales en ning\'un caso.
+
+% ============================ 10. MATRIZ ============================
+\section{Matriz de trazabilidad}
+{\scriptsize
+\begin{longtable}{@{}l p{4.2cm} p{4.6cm} p{4.8cm}@{}}
+\caption{Matriz RF/RN $\rightarrow$ modelo $\rightarrow$ objeto SQL $\rightarrow$ prueba.}\label{tab:matriz}\\
+\toprule
+\textbf{Req.} & \textbf{Modelo} & \textbf{Objeto SQL} & \textbf{Prueba} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Req.} & \textbf{Modelo} & \textbf{Objeto SQL} & \textbf{Prueba} \\
+\midrule
+\endhead
+RF-01 & USUARIO + subclases (IS-A) & PK/FK a USUARIO por subclase; \texttt{sp\_registrar\_oyente}; vistas p\'ublicas & PR-01/PR-07; carga 02 \\
+RF-02 & GENERO, ALBUM, CANCI\'ON (g\'enero directo) & \texttt{jamendo\_id} UNIQUE; \texttt{sp\_registrar\_cancion\_con\_autor} & PR-02/PR-08/PR-09 \\
+RF-03 & ALBUM--ARTISTA, ARTISTA--DISQUERA & FK \texttt{album.id\_usuario\_artista}, \texttt{artista.id\_usuario\_disquera} nulo & PR-02; carga 02 \\
+RF-04 & PLAYLIST, PLAYLIST\_CANCI\'ON & FK por \texttt{nombre\_usuario}; PK compuesta & Carga 02 (149); C5 \\
+RF-05 & CALIFICACION & CHECK 1--5; \texttt{trg\_calificacion\_bi/bu} & PR-04/PR-10/PR-11 \\
+RF-06 & HISTORIAL\_REPRODUCCION & PK triple por \texttt{nombre\_usuario}; CHECK $\ge$0; \texttt{trg\_historial\_bi/bu} & PR-05/PR-12/PR-13 \\
+RF-07 & HISTORIAL\_REPRODUCCION + CANCI\'ON & \texttt{fn\_recomendar\_cancion} & PR-03/PR-03b \\
+RF-08 & FAVORITO (tabla propia) & INSERT/DELETE en \texttt{favorito} desde la aplicaci\'on & Smoke web; \texttt{/favoritos} \\
+RF-09 & Vistas + AUDITORIA & 9 vistas; \texttt{trg\_calificacion\_au} & C1--C10; PR-04 \\
+RF-10 & SEGUIR & PK (\texttt{nombre\_usuario}, artista) & Carga 02 (28); smoke web \\
+RN-01 & Especializaci\'on por subtabla & PK/FK a USUARIO; UK correo y \texttt{nombre\_usuario} & PR-01/PR-07 \\
+RN-02 & DISQUERA 1:N ARTISTA & FK \texttt{id\_usuario\_disquera} & Carga 02 (3 disqueras) \\
+RN-03 & ARTISTA 0:1 DISQUERA & \texttt{id\_usuario\_disquera} nulo & Carga 02 (independientes) \\
+RN-04 & CANCI\'ON--AUTOR M:N; ALBUM--ARTISTA 1:N & SP de canci\'on; \texttt{trg\_cancion\_artista\_bd/bu} & PR-02/PR-06/PR-09/PR-14/PR-15 \\
+RN-05 & CANCI\'ON 0:1 ALBUM; duraci\'on/a\~no v\'alidos & FK nula; CHECK duraci\'on$>$0, a\~no 1900--2100 & Carga 02; PR-02 \\
+RN-06 & CANCI\'ON--GENERO directo (N:1) & FK \texttt{id\_genero} NOT NULL en CANCI\'ON & 482 con g\'enero (0 sin g\'enero) \\
+RN-07 & OYENTE 1:N PLAYLIST; M:N contenido & FK \texttt{nombre\_usuario} NOT NULL; PK compuesta & Carga 02; C5 \\
+RN-08 & CALIFICACI\'ON condicionada & PK par; \texttt{trg\_calificacion\_bi/bu} & PR-04/PR-10/PR-11 \\
+RN-09 & FAVORITO, SEGUIR & PK \texttt{favorito}; PK \texttt{seguir} & Smoke web; carga 02 \\
+RN-10 & HISTORIAL\_REPRODUCCION triple & PK triple; \texttt{trg\_historial\_bi/bu} & PR-05/PR-12/PR-13 \\
+RN-11 & Recomendaci\'on din\'amica & \texttt{fn\_recomendar\_cancion} & PR-03/PR-03b \\
+RN-12 & Duraci\'on de \'album derivada & SUM al consultar (sin columna en 01\_ddl) & Detalle de \'album web \\
+RN-13 & Auditor\'ia sin FK & \texttt{trg\_calificacion\_au} $\rightarrow$ \texttt{auditoria\_calificacion} & PR-04 (4$|$2) \\
+\bottomrule
+\end{longtable}
+}
+
+% ============================ 11. CONCLUSIONES ============================
+\section{Conclusiones}
+Hell Music qued\'o implementado como un esquema de 15 tablas, 9 vistas, 2 procedimientos, 1 funci\'on y 7 disparadores que se reproduce desde cero en MySQL 8.0.46 (PR-00 15/9/2/1/7) y que hace cumplir en la propia base las reglas que un CHECK no puede expresar: calificar solo tras escuchar, no escuchar m\'as segundos que la duraci\'on de la pista y no dejar una canci\'on sin autor, con auditor\'ia autom\'atica de cada cambio de calificacion. Las tres decisiones de dise\~no m\'as importantes fueron: identificadores locales enteros con \texttt{jamendo\_id} \'unico de sincronizaci\'on (no el id externo como PK), g\'enero directo obligatorio por FK en CANCI\'ON con artista principal determinista (menor \texttt{id\_usuario\_artista} en CANCI\'ON\_ARTISTA, sin rol), y favoritos como tabla propia; la duraci\'on del \'album se calcula al consultar en vez de almacenarse sincronizada. Limitaciones asumidas: MySQL no dispara triggers ante CASCADE (borrar una canci\'on elude la guarda del \'ultimo autor) y la inserci\'on directa sin autor solo se cierra obligando el alta por procedimiento; las URL de audio de Jamendo pueden expirar y se refrescan re-sincronizando; el pa\'is de origen Jamendo sembrado es «Desconocido», por lo que los an\'alisis por pa\'is (C6) parten del pa\'is del oyente. Lecci\'on central: la verificaci\'on ejecutable de los scripts permiti\'o respaldar cada decisi\'on de dise\~no adoptada.
+
+% ============================ 12. BITACORA E IA ============================
+\section{Bit\'acora de trabajo y uso de IA}
+\begin{center}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{3.4cm} X@{}}
+\toprule
+\textbf{Etapa} & \textbf{Aporte del equipo} \\
+\midrule
+Definici\'on del problema y requerimientos & Concepto de la ficha incorporado; RF-01--RF-10 y RN-01--RN-13 cerrados y numerados; alcance y exclusiones acordados. \\
+Modelo conceptual & Entidades, especializaci\'on IS-A, relaciones M:N e HISTORIAL\_REPRODUCCION; cardinalidades y participaciones justificadas; diagramas E-R/EER. \\
+Dise\~no l\'ogico y normalizaci\'on & Reducci\'on a 15 esquemas; DF por esquema, claves candidatas por cierres y verificaci\'on 1FN--FNBC. \\
+Implementaci\'on SQL y pruebas & Scripts 01--06 reproducibles en MySQL 8.0.46; ejecuci\'on desde cero con PR-00 y conteos; C1--C10, vistas y programaci\'on almacenada con casos que cumplen y que violan cada regla. \\
+Frontend y ensayo & Aplicaci\'on Flask con consultas parametrizadas, recomendaci\'on y registro por objetos almacenados; prueba de humo HTTP; ensayo cronometrado de la demostraci\'on. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Uso de IA.} El equipo us\'o una herramienta de IA generativa como apoyo para redactar y revisar c\'odigo SQL y Python, textos de documentaci\'on y la estructura de la interfaz. Ning\'un resultado se acept\'o sin verificaci\'on: los scripts 01--05 se ejecutaron desde cero en MySQL 8.0 sin errores (PR-00 15/9/2/1/7 y conteos de la Secci\'on 6), los casos PASS y los nueve rechazos de \texttt{06\_pruebas.sql} reprodujeron los c\'odigos esperados (1062, 1452 y 1644 $\times$7) sin escrituras parciales y la prueba de humo del frontend imprimi\'o OK contra HTTP real.
+
+% ============================ 13. FRONTEND ============================
+\section{Frontend}
+Frontend web en \textbf{Python} con \textbf{Flask}, \textbf{PyMySQL} y \textbf{python-dotenv} (\texttt{requirements.txt} de \texttt{05\_frontend/}), plantillas Jinja y audio HTML5, sobre MySQL 8.0.46. La conexi\'on se lee solo de variables de entorno (\texttt{DB\_HOST}, \texttt{DB\_PORT}, \texttt{DB\_USER}, \texttt{DB\_PASSWORD}, \texttt{DB\_NAME}; ver \texttt{.env.example} y \texttt{LEEME.txt}). \textbf{Parametrizaci\'on:} todo dato de usuario viaja como par\'ametro \texttt{\%s}; los \'unicos f-strings de SQL interpolan constantes internas sin entrada (marcadores \texttt{\%s}, lista fija de columnas y fragmentos WHERE constantes), justificados en comentarios del c\'odigo.
+
+{\footnotesize
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{4.4cm} X X@{}}
+\toprule
+\textbf{Pantalla / ruta} & \textbf{Flujo} & \textbf{SQL que usa} \\
+\midrule
+\texttt{/login}, \texttt{/} & Ingreso; reproductor con top, \'albumes, artistas, recientes y g\'eneros; bot\'on de recomendaci\'on. & \texttt{vw\_catalogo\_}\allowbreak\texttt{canciones}, \texttt{vw\_album\_}\allowbreak\texttt{detalle}, \texttt{vw\_artista\_}\allowbreak\texttt{publico} \\
+\texttt{/album/<id>}, \texttt{/artista/<id>}, \texttt{/playlist/<id>} & Detalle con hero, lista reproducible y duraci\'on total calculada (SUM). & Vistas \texttt{vw\_*} \\
+\texttt{/api/canciones?q=... \& genero=...} & B\'usqueda filtrada por t\'itulo/artista/\'album/g\'enero directo (parametrizada). & \texttt{cancion.id\_genero} + \texttt{genero} \\
+\texttt{/api/canciones/<id>/}\allowbreak\texttt{calificacion} & Sin historial previo: 403 en JSON junto a la canci\'on, sin cerrar la app; tras reproducir, upsert 1--5. & \texttt{calificacion} + disparadores (auditan) \\
+\texttt{/api/canciones/<id>/}\allowbreak\texttt{favorito}, \texttt{/favoritos} & Alterna INSERT/DELETE en la tabla \texttt{favorito}; \texttt{/favoritos} lista esa tabla. & \texttt{favorito} por \texttt{nombre\_usuario} de sesi\'on \\
+\texttt{GET /api/}\allowbreak\texttt{recomendacion} & Otra pista del g\'enero directo de la \'ultima escucha. & \textbf{\texttt{fn\_recomendar\_}\allowbreak\textbf{\texttt{cancion}}} \\
+\texttt{POST /api/}\allowbreak\texttt{registro-oyente} & Alta de oyente; duplicado $\rightarrow$ 409 en JSON sin cerrar la app. & \textbf{\texttt{sp\_registrar\_}\allowbreak\textbf{\texttt{oyente}}} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+}
+
+El procedimiento \texttt{sp\_registrar\_cancion\_con\_autor} se demuestra en SQL/Workbench (PR-02), no desde la web; la interfaz invoca el otro procedimiento y la funci\'on. \textbf{Manejo de errores:} validaci\'on de entrada antes de tocar la base (JSON malformado y calificacion fuera de 1--5: 400), prechequeo de historial previo (403) y paso del mensaje del disparador o la restricci\'on al cliente en JSON. La prueba de humo (\texttt{tests/smoke\_test.py}) cubre login, inicio, b\'usqueda, detalles, favorito, seguimiento, calificaci\'on y recomendaci\'on/registro, e imprime OK. El detalle de instalaci\'on y ejecuci\'on vive en \texttt{05\_frontend/LEEME.txt}.
+
+Las figuras siguientes son capturas reales del frontend en ejecuci\'on (Flask sobre la base desechable), con sesi\'on de oyente.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{capturas/frontend_inicio.png}
+\caption{Inicio del frontend: bot\'on \guillemotright Recomendaci\'on para ti\guillemotleft visible y resultado de la recomendaci\'on (g\'enero directo de la \'ultima escucha).}
+\label{fig:frontend_inicio}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{capturas/frontend_detalle_album.png}
+\caption{Detalle del \'album \guillemotright Here We Go\guillemotleft: portada en el h\'eroe, duraci\'on total calculada (16 min), bot\'on de reproducci\'on y lista de canciones con duraciones.}
+\label{fig:frontend_album}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{capturas/frontend_detalle_artista.png}
+\caption{Detalle de un artista: h\'eroe, bot\'on Seguir y canciones populares de su discograf\'ia (12 canciones, 2 \'albumes).}
+\label{fig:frontend_artista}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{capturas/frontend_error_calificacion.png}
+\caption{Error al calificar sin historial previo: la canci\'on no hab\'ia sido reproducida por el oyente y la interfaz muestra el rechazo (403) junto a la canci\'on, sin cerrar la aplicaci\'on.}
+\label{fig:frontend_error}
+\end{figure}
+
+El alta por \texttt{sp\_registrar\_oyente} se verific\'o por API (\texttt{POST /api/registro-oyente}) y con la prueba de humo, sin captura dedicada.
+
+% Bibliografia: las entradas de ref.bib se conservan en el archivo separado
+% pero no se citan en el texto, por lo que \printbibliography quedaria vacio;
+% se deja comentado a proposito (no inventar citas nuevas).
+% \printbibliography
+
+\end{document}

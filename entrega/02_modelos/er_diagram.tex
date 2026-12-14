@@ -1,0 +1,59 @@
+% Diagrama E-R esquematico de Hell Music (15 tablas finales de 03_sql/01_ddl.sql).
+% Fragmento TikZ reutilizable: lo incluyen main.tex (01_documento) y modelo_ER.tex (02_modelos).
+% Convencion: PK clave primaria, FK clave foranea, UK clave unica.
+\tikzset{
+  ermodel/.style={
+    draw=black!70, fill=white, rounded corners=2pt, inner sep=3pt,
+    text width=3.35cm, align=left, font=\scriptsize, minimum height=1.55cm
+  },
+  erhead/.style={font=\bfseries\scriptsize},
+  errel/.style={->, >=stealth, draw=black!65, line width=0.6pt},
+  errellab/.style={font=\tiny, fill=white, inner sep=1pt}
+}
+\begin{tikzpicture}[node distance=0pt]
+  % Columna A: identidad (x=-5.9)
+  \node[ermodel] (genero)   at (-5.9, 6.2) {\textbf{GENERO}\\ PK \texttt{id\_genero}\\ UK \texttt{nombre\_genero}};
+  \node[ermodel] (usuario)  at (-5.9, 4.1) {\textbf{USUARIO}\\ PK \texttt{id\_usuario}\\ UK correo\\ extras web: \texttt{activo}, \texttt{es\_admin}};
+  \node[ermodel] (oyente)   at (-5.9, 2.0) {\textbf{OYENTE}\\ PK/FK \texttt{id\_usuario\_oyente}\\ UK \texttt{nombre\_usuario}, \texttt{sexo}};
+  \node[ermodel] (artista)  at (-5.9,-0.1) {\textbf{ARTISTA}\\ PK/FK \texttt{id\_usuario\_artista}\\ UK nombre\_artista, \texttt{jamendo\_id}\\ FK \texttt{id\_usuario\_disquera} (opcional)};
+  \node[ermodel] (disquera) at (-5.9,-2.2) {\textbf{DISQUERA}\\ PK/FK \texttt{id\_usuario\_disquera}\\ UK nombre\_disquera};
+  % Columna B: catalogo y playlist (x=0)
+  \node[ermodel] (album)    at (0, 6.2) {\textbf{ALBUM}\\ PK \texttt{id\_album}\\ FK \texttt{id\_usuario\_artista}\\ UK (artista, titulo, anio), \texttt{jamendo\_id}};
+  \node[ermodel] (cancion)  at (0, 4.1) {\textbf{CANCION}\\ PK \texttt{id\_cancion}\\ FK \texttt{id\_album} (opcional), FK \texttt{id\_genero}\\ UK \texttt{jamendo\_id}; duracion en segundos};
+  \node[ermodel] (ca)       at (0, 2.0) {\textbf{CANCION\_ARTISTA}\\ PK (\texttt{id\_cancion}, \texttt{id\_usuario\_artista})\\ sin rol; principal = menor id artista};
+  \node[ermodel] (cg)       at (0,-0.1) {\textbf{FAVORITO}\\ PK (\texttt{nombre\_usuario}, \texttt{id\_cancion})\\ tabla propia de favoritos};
+  \node[ermodel] (playlist) at (0,-2.2) {\textbf{PLAYLIST}\\ PK \texttt{id\_playlist}\\ FK \texttt{nombre\_usuario} a OYENTE};
+  % Columna C: consumo (x=5.9)
+  \node[ermodel] (pc)       at (5.9, 6.2) {\textbf{PLAYLIST\_CANCION}\\ PK (\texttt{id\_playlist},\\ \hspace*{1.2em}\texttt{id\_cancion})};
+  \node[ermodel] (rep)      at (5.9, 4.1) {\textbf{HISTORIAL\_}\\ \textbf{REPRODUCCION}\\ PK (\texttt{nombre\_usuario}, \texttt{id\_cancion},\\ \hspace*{1.2em}\texttt{fecha\_hora})\\ segundos $\le$ duracion (trigger)};
+  \node[ermodel] (cal)      at (5.9, 2.0) {\textbf{CALIFICACION}\\ PK (\texttt{nombre\_usuario}, \texttt{id\_cancion})\\ \texttt{calificacion} 1--5 (unica columna)};
+  \node[ermodel] (aud)      at (5.9,-0.1) {\textbf{AUDITORIA\_}\\ \textbf{CALIFICACION}\\ PK \texttt{id\_auditoria}\\ sin FK (sobrevive al borrado)};
+  \node[ermodel] (seguir)   at (5.9,-2.2) {\textbf{SEGUIR}\\ PK (\texttt{nombre\_usuario},\\ \hspace*{1.2em}\texttt{id\_usuario\_artista})};
+
+  % Especializacion IS-A (usuario -> subclases)
+  \draw[errel] (usuario.south west) -- (oyente.north west) node[errellab, pos=0.5, left] {1:0..1 IS-A};
+  \draw[errel] (usuario.south) to[bend right=18] (artista.north) node[errellab, pos=0.55, right] {1:0..1};
+  \draw[errel] (usuario.south east) to[bend right=30] (disquera.north east) node[errellab, pos=0.6, right] {1:0..1};
+  % Representacion disquera-artista
+  \draw[errel] (disquera.east) to[bend left=12] (artista.east) node[errellab, pos=0.5, right] {0..1};
+  % Catalogo
+  \draw[errel] (artista.east) to[bend left=20] (album.west) node[errellab, pos=0.45, above] {1:N};
+  \draw[errel] (album.south) -- (cancion.north) node[errellab, pos=0.5, right] {1:N};
+  \draw[errel] (artista.north east) to[bend left=14] (ca.west) node[errellab, pos=0.5, above] {M:N autor};
+  \draw[errel] (cancion.south) -- (ca.north) node[errellab, pos=0.5, right] {M:N};
+  \draw[errel] (oyente.east) to[bend right=10] (cg.west) node[errellab, pos=0.5, below] {1:N favorito};
+  \draw[errel] (cancion.south east) to[bend left=18] (cg.north east) node[errellab, pos=0.5, right] {M:N};
+  % Playlist y consumo
+  \draw[errel] (oyente.east) to[bend right=16] (playlist.west) node[errellab, pos=0.5, below] {1:N crea};
+  \draw[errel] (playlist.east) to[bend left=22] (pc.south west) node[errellab, pos=0.5, above] {1:N contiene};
+  \draw[errel] (cancion.east) to[bend left=10] (pc.west) node[errellab, pos=0.5, above] {M:N};
+  \draw[errel] (oyente.north east) to[bend left=28] (rep.west) node[errellab, pos=0.45, above] {1:N escucha};
+  \draw[errel] (cancion.north east) to[bend left=8] (rep.north west) node[errellab, pos=0.6, above] {1:N};
+  \draw[errel] (oyente.east) to[bend left=10] (cal.west) node[errellab, pos=0.55, above] {M:N califica};
+  \draw[errel] (cancion.east) to[bend left=18] (cal.north west) node[errellab, pos=0.55, above] {1:N};
+  \draw[errel] (oyente.south east) to[bend right=10] (seguir.west) node[errellab, pos=0.5, below] {M:N sigue};
+  \draw[errel] (artista.south east) to[bend right=24] (seguir.south west) node[errellab, pos=0.5, below] {1:N seguido};
+  % Auditoria sin FK: relacion de trigger (discontinua)
+  \draw[errel, dashed] (cal.south) -- (aud.north) node[errellab, pos=0.5, right] {trigger AU};
+
+\end{tikzpicture}

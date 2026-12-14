@@ -1,0 +1,56 @@
+Hell Music — Frontend Python (entrega final)
+============================================
+
+Requisitos
+----------
+- Python 3.11 o superior.
+- MySQL 8.0.16+ (o MariaDB 10.5+) con la base creada desde 03_sql (ver abajo).
+- Dependencias: las de requirements.txt (Flask, PyMySQL, python-dotenv).
+
+Instalacion y ejecucion (desde esta carpeta 05_frontend)
+----------------------------------------------------------
+1. Ejecute primero, sobre un servidor MySQL vacio, los scripts de ../03_sql
+   en orden: 01_ddl.sql, 02_dml_datos.sql, 03_consultas.sql (solo lectura,
+   opcional), 04_vistas.sql, 05_programacion.sql.
+   Ejemplo con el cliente mysql (ajuste puerto/usuario/clave):
+       mysql -h 127.0.0.1 -P 3306 -u root -p < ..\03_sql\01_ddl.sql
+       (repita para 02, 04 y 05; en PowerShell use Get-Content ... -Raw | mysql ...)
+2. Copie .env.example a .env y ajuste DB_HOST, DB_PORT, DB_USER, DB_PASSWORD
+   y DB_NAME. La aplicacion lee la conexion SOLO de esas variables.
+   JAMENDO_CLIENT_ID solo hace falta si va a re-sincronizar el catalogo con
+   tools/sincronizar_jamendo.py; el catalogo ya viene sembrado en 02.
+3. Cree el entorno virtual e instale dependencias:
+       python -m venv .venv
+       .venv\Scripts\python.exe -m pip install -r requirements.txt
+4. Arranque la aplicacion:
+       .venv\Scripts\python.exe app.py
+   (FLASK_PORT en .env cambia el puerto; por defecto 5000.)
+5. Abra http://127.0.0.1:5000/login
+
+Cuentas de demostracion
+-----------------------
+- Administrador: admin@hellmusic.demo / admin123  (panel /admin)
+- Oyente:        oyente@hellmusic.demo / oyente123
+
+Que demuestra (bonificacion de frontend)
+----------------------------------------
+- Consulta: inicio, busqueda por titulo/artista/album/genero y detalles de
+  album, artista, usuario y playlist (vistas vw_* de 04_vistas.sql).
+- Escritura con reglas: calificar exige reproduccion previa y favorito
+  alterna la playlist del sistema "Me gusta". Si un disparador o una
+  restriccion rechaza la escritura, la API devuelve el mensaje en JSON y la
+  interfaz lo muestra junto a la cancion sin cerrar la aplicacion.
+- Programacion almacenada: boton "Recomendacion para ti" en el inicio que
+  invoca GET /api/recomendacion -> fn_recomendar_cancion(id del oyente);
+  y POST /api/registro-oyente que llama al SP sp_registrar_oyente.
+- Parametrizacion: todo dato de usuario va como parametro %s. Los unicos
+  f-strings de SQL interpolan constantes internas sin datos de usuario
+  (marcadores %s, lista fija de columnas, fragmentos WHERE constantes),
+  justificado en comentarios de app.py.
+
+Prueba de humo
+--------------
+Con la base del paso 1 y .env configurado:
+    .venv\Scripts\python.exe tests\smoke_test.py
+Imprime OK si todo pasa (login, inicio Jamendo, busqueda, detalles,
+favorito, seguir, calificacion 400/403/valida, recomendacion y /favoritos).
